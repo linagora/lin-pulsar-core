@@ -55,7 +55,11 @@ export interface LinPulsarAttributeConfiguration<T = Record<string, unknown>> {
    * entity (e.g., "extraParameters.login").
    */
   name: string;
-  /** The backend type of the attribute (e.g., "String", "Integer"). */
+  /**
+   * The value type of the attribute (e.g., "String", "Integer"). `Integer`, `Long`, `Float`, `Double` and `Boolean`,
+   * case-insensitively, convert its rendered value to its type (see `LinPulsarValueType`); any other type keeps it as a
+   * string.
+   */
   type: string;
   /** Whether the attribute is required. */
   required: boolean;

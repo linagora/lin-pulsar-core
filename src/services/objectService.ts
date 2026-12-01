@@ -24,6 +24,8 @@
  * LinOpenFactory software.
  */
 
+import { toRaw } from 'vue';
+
 /**
  * Represents a plain object with string keys and unknown values.
  *
@@ -155,6 +157,20 @@ export function setNestedValue(
  */
 export function isObject(value: unknown): value is PlainObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Determines whether a value is a plain object, that is an object whose prototype is `Object.prototype`. A Vue
+ * `reactive()` proxy over a plain object is a plain object; an array, a class instance or an object without prototype
+ * (`Object.create(null)`) is not.
+ * @param value - The value to test.
+ * @returns `true` if the value is a plain object, otherwise `false`.
+ */
+export function isPlainObject(value: unknown): value is PlainObject {
+  if (value === null || typeof value !== 'object') {
+    return false;
+  }
+  return Object.getPrototypeOf(toRaw(value)) === Object.prototype;
 }
 
 /**

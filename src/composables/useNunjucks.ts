@@ -26,6 +26,9 @@
 
 import { isRef, toRaw } from 'vue';
 import { getNunjucksEnv } from '../services/nunjucksService';
+import { isPlainObject } from '../services/objectService';
+import type { LinPulsarValueTypes } from '../services/valueTypeService';
+import { convertValue } from '../services/valueTypeService';
 
 /**
  * Matches a template made of a single Nunjucks expression and captures that expression.
@@ -41,18 +44,6 @@ const SAFE_SEGMENT = /^[A-Za-z_$][\w$]*$/;
  * Lists the path segments that must never be resolved, to avoid walking up the prototype chain.
  */
 const FORBIDDEN_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
-
-/**
- * Determines whether a value is a plain object, that is an object whose prototype is `Object.prototype`.
- * @param value - The value to test.
- * @returns `true` if the value is a plain object, otherwise `false`.
- */
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (value === null || typeof value !== 'object') {
-    return false;
-  }
-  return Object.getPrototypeOf(toRaw(value as object)) === Object.prototype;
-}
 
 /**
  * Unwraps the Vue proxies and refs of a value at every level of its arrays and plain objects, which `structuredClone`
@@ -164,6 +155,24 @@ function resolveObjectExpression(
 }
 
 /**
+ * Gives the value type of a template made of a single property lookup (e.g. `{{ entity.parentId }}`).
+ * @param template - The template string to inspect.
+ * @param types - The value types, by dot-notation path of the context value a template reads.
+ * @returns The type of the path the template reads, or `undefined` when the template is not a plain property lookup or
+ * its path has no type.
+ */
+function getLookupType(
+  template: string,
+  types: LinPulsarValueTypes
+): string | undefined {
+  const path = toPathSegments(template)?.join('.');
+
+  return path !== undefined && Object.hasOwn(types, path)
+    ? types[path]
+    : undefined;
+}
+
+/**
  * Maps the strings of a value, recursing into arrays and plain objects. Any other value is returned as-is.
  * @param value - The value to map.
  * @param map - The function mapping each string.
@@ -222,27 +231,39 @@ type EnvironmentWithOptions = {
 type StringRenderResult = string | Record<string, unknown> | unknown[];
 
 /** Result of rendering an array: each element mapped through {@link RenderResult}. */
-type ArrayRenderResult<U> = RenderResult<U>[];
+type ArrayRenderResult<U, S> = RenderResult<U, S>[];
 
 /** Result of rendering a plain object: same shape with each property value mapped through {@link RenderResult}. */
-type ObjectRenderResult<T extends Record<string, unknown>> = {
-  [K in keyof T]: RenderResult<T[K]>;
+type ObjectRenderResult<T extends Record<string, unknown>, S> = {
+  [K in keyof T]: RenderResult<T[K], S>;
 };
 
 /**
  * The return type of {@link render}, computed recursively from the input type `T`.
- * - `string`                   → `StringRenderResult` (rendered output, a plain object or an array)
- * - `ReadonlyArray<U>`         → `ArrayRenderResult<U>` (elements mapped recursively)
- * - `Record<string, unknown>`  → `ObjectRenderResult<T>` (same shape, values mapped)
+ * - `string`                   → `S`, by default `StringRenderResult` (rendered output, a plain object or an array)
+ * - `ReadonlyArray<U>`         → `ArrayRenderResult<U, S>` (elements mapped recursively)
+ * - `Record<string, unknown>`  → `ObjectRenderResult<T, S>` (same shape, values mapped)
  * - anything else              → `T` unchanged.
+ * @template T - The type of the rendered value.
+ * @template S - The type a string becomes once rendered.
  */
-export type RenderResult<T> = T extends string
-  ? StringRenderResult
+export type RenderResult<T, S = StringRenderResult> = T extends string
+  ? S
   : T extends ReadonlyArray<infer U>
-    ? ArrayRenderResult<U>
+    ? ArrayRenderResult<U, S>
     : T extends Record<string, unknown>
-      ? ObjectRenderResult<T>
+      ? ObjectRenderResult<T, S>
       : T;
+
+/**
+ * The return type of {@link render} called with value types: like {@link RenderResult}, but a string may also become
+ * the number, the boolean or the `null` its type converts it to. Narrow it before use.
+ * @template T - The type of the rendered value.
+ */
+export type TypedRenderResult<T> = RenderResult<
+  T,
+  StringRenderResult | number | boolean | null
+>;
 
 /**
  * Composable exposing utility functions for working with Nunjucks templates.
@@ -265,6 +286,8 @@ export function useNunjucks() {
 
   /**
    * Recursively renders all string properties of a value using the Nunjucks environment and the provided context.
+   * The rendered values stay strings; to convert them to numbers or booleans, pass value types as a third argument
+   * (see the overload taking `types`).
    * @template T - The type of the input value, which can be an array, an object, or any other type.
    * @param value - The value to be processed.
    * @param context - The context object to be used when rendering string properties as Nunjucks templates.
@@ -274,13 +297,45 @@ export function useNunjucks() {
     value: T,
     context: Record<string, unknown>
   ): RenderResult<T>;
-  function render<T>(value: T, context: Record<string, unknown>): unknown {
-    return mapStrings(
-      value,
-      (template) =>
-        resolveObjectExpression(template, context) ??
-        nunjucksEnv.renderString(template, context)
-    );
+  /**
+   * Recursively renders all string properties of a value using the Nunjucks environment and the provided context,
+   * then converts the rendered values to their types.
+   * @template T - The type of the input value, which can be an array, an object, or any other type.
+   * @param value - The value to be processed.
+   * @param context - The context object to be used when rendering string properties as Nunjucks templates.
+   * @param types - The value types, by dot-notation path of the context value a template reads, such as the ones
+   * `getFieldTypes(formFields, 'entity')` builds from the form fields. Each template made of a single lookup of one of
+   * these paths (`{{ entity.parentId }}` for `entity.parentId`), wherever it is in `value`, has its output converted
+   * to the type: `Integer` or `Long` give an integer, `Float` or `Double` a number, `Boolean` a boolean, an empty
+   * output gives `null` (see `convertValue`). Any other template stays a string, as does a lookup resolved to a plain
+   * object or an array, which is returned as-is. `undefined` converts nothing, but the return type is still
+   * {@link TypedRenderResult}: use the overload without `types` to keep {@link RenderResult}.
+   * @returns The rendered value; see {@link TypedRenderResult} for how each type is mapped: a converted value is a
+   * number, a boolean or `null` instead of a string.
+   */
+  function render<T>(
+    value: T,
+    context: Record<string, unknown>,
+    types: LinPulsarValueTypes | undefined
+  ): TypedRenderResult<T>;
+  function render<T>(
+    value: T,
+    context: Record<string, unknown>,
+    types?: LinPulsarValueTypes
+  ): unknown {
+    return mapStrings(value, (template) => {
+      const resolved = resolveObjectExpression(template, context);
+
+      if (resolved !== null) {
+        return resolved;
+      }
+
+      const output = nunjucksEnv.renderString(template, context);
+
+      return types
+        ? convertValue(output, getLookupType(template, types))
+        : output;
+    });
   }
 
   /**

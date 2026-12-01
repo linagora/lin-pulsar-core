@@ -4,11 +4,13 @@ import {
   fromDot,
   getNestedValue,
   isObject,
+  isPlainObject,
   merge,
   renameKeys,
   setNestedValue,
 } from 'src/services/objectService.ts';
 import { describe, expect, it } from 'vitest';
+import { reactive } from 'vue';
 
 describe('Test service: objectService', () => {
   describe('test function: merge', () => {
@@ -129,6 +131,31 @@ describe('Test service: objectService', () => {
           },
         },
       });
+    });
+  });
+
+  describe('Test function: isPlainObject', () => {
+    it('returns true for plain objects', () => {
+      expect(isPlainObject({})).toBe(true);
+      expect(isPlainObject({ a: 1 })).toBe(true);
+    });
+
+    it('returns true for a Vue reactive plain object', () => {
+      expect(isPlainObject(reactive({ a: 1 }))).toBe(true);
+    });
+
+    it('returns false for arrays, class instances and objects without prototype', () => {
+      expect(isPlainObject([])).toBe(false);
+      expect(isPlainObject(new Date())).toBe(false);
+      expect(isPlainObject(new (class Payload {})())).toBe(false);
+      expect(isPlainObject(Object.create(null))).toBe(false);
+    });
+
+    it('returns false for null and primitives', () => {
+      expect(isPlainObject(null)).toBe(false);
+      expect(isPlainObject(undefined)).toBe(false);
+      expect(isPlainObject(1)).toBe(false);
+      expect(isPlainObject('test')).toBe(false);
     });
   });
 

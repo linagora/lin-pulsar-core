@@ -36,7 +36,10 @@ export { useLinPulsarFilterUrl } from './composables/useLinPulsarFilterUrl';
 export { useLinPulsarUserPreference } from './composables/useLinPulsarUserPreference';
 export { useNotify } from './composables/useNotify';
 export { useNunjucks } from './composables/useNunjucks';
-export type { RenderResult } from './composables/useNunjucks';
+export type {
+  RenderResult,
+  TypedRenderResult,
+} from './composables/useNunjucks';
 export { usePagination } from './composables/usePagination';
 export { useQuasarFieldValidation } from './composables/useQuasarFieldValidation';
 export { useQuasarRules } from './composables/useQuasarRules';
@@ -89,6 +92,7 @@ export {
   fromDot,
   getNestedValue,
   isObject,
+  isPlainObject,
   merge,
   renameKeys,
   setNestedValue,
@@ -102,6 +106,11 @@ export {
 export { getPiniaStore, setPiniaStore } from './services/piniaStoreService';
 export { getUiDesign, setUiDesign } from './services/uiDesignService';
 export { uiEventSubject } from './services/uiEventService';
+export { convertValue, getFieldTypes } from './services/valueTypeService';
+export type {
+  LinPulsarValueType,
+  LinPulsarValueTypes,
+} from './services/valueTypeService';
 
 // Filters
 export { LinPulsarFilter } from './filters/linPulsarFilter';
