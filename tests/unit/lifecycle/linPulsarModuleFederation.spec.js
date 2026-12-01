@@ -11,7 +11,7 @@ import * as localComponentService from 'src/services/localComponentService';
 import * as nunjucksService from 'src/services/nunjucksService';
 import * as piniaStoreService from 'src/services/piniaStoreService';
 import { useLinPulsarZoneStore } from 'src/stores/linPulsarZoneStore';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@module-federation/enhanced/runtime', () => ({
   getInstance: vi.fn(),
@@ -76,8 +76,14 @@ describe('Test object: linPulsarModuleFederation', () => {
     );
   }
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
+    // Every loaded file is logged with console.debug: silenced to keep the test output readable.
+    vi.spyOn(globalThis.console, 'debug').mockImplementation(() => {});
     pinia = createPinia();
     setActivePinia(pinia);
     vi.mocked(piniaStoreService.getPiniaStore).mockReturnValue(pinia);
@@ -190,6 +196,9 @@ describe('Test object: linPulsarModuleFederation', () => {
     });
 
     it('should fetch each provided module configuration file', async () => {
+      const errorSpy = vi
+        .spyOn(globalThis.console, 'error')
+        .mockImplementation(() => {});
       const fetchMock = vi.fn(async () => ({ ok: false }));
       vi.stubGlobal('fetch', fetchMock);
 
@@ -201,6 +210,7 @@ describe('Test object: linPulsarModuleFederation', () => {
 
       expect(fetchMock).toHaveBeenCalledWith('/modules/a.json');
       expect(fetchMock).toHaveBeenCalledWith('/modules/b.json');
+      expect(errorSpy).toHaveBeenCalledTimes(2);
     });
 
     it('should skip and log a module whose configuration file fails to load', async () => {
@@ -218,10 +228,12 @@ describe('Test object: linPulsarModuleFederation', () => {
       expect(errorSpy).toHaveBeenCalledWith(
         `[LinPulsar Core] Failed to load file: ${modules[0]} (HTTP 404)`
       );
-      errorSpy.mockRestore();
     });
 
     it('should skip a module whose configuration file holds an invalid configuration', async () => {
+      const errorSpy = vi
+        .spyOn(globalThis.console, 'error')
+        .mockImplementation(() => {});
       const files = {
         '/modules/no-lifecycle.json': { ...config, lifecycleRemote: undefined },
         '/modules/bad-ref.json': {
@@ -242,6 +254,11 @@ describe('Test object: linPulsarModuleFederation', () => {
       });
 
       expect(loadRemote).not.toHaveBeenCalled();
+      Object.keys(files).forEach((file) =>
+        expect(errorSpy).toHaveBeenCalledWith(
+          `[LinPulsar Core] Invalid content in file: ${file}`
+        )
+      );
     });
 
     it('should register module routes on the router, replacing existing ones', async () => {
@@ -555,6 +572,9 @@ describe('Test object: linPulsarModuleFederation', () => {
     });
 
     it('should skip an extra zone file that fails to load or holds invalid zone definitions', async () => {
+      const errorSpy = vi
+        .spyOn(globalThis.console, 'error')
+        .mockImplementation(() => {});
       const files = {
         '/zones/missing.json': { ok: false },
         '/zones/object.json': { zone: 'x' },
@@ -591,6 +611,12 @@ describe('Test object: linPulsarModuleFederation', () => {
           { type: 'component', component: 'ExtraComponent', props: undefined },
         ],
       });
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[LinPulsar Core] Failed to load file: /zones/missing.json (HTTP undefined)'
+      );
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[LinPulsar Core] Invalid content in file: /zones/object.json'
+      );
     });
 
     it('should run the provided hook after the default phase runner', async () => {
