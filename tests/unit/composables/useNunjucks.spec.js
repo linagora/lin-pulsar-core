@@ -336,6 +336,147 @@ describe('Test composable: useNunjucks', () => {
     });
   });
 
+  describe('Test function: render, with value types', () => {
+    const context = {
+      entity: {
+        libelle: 'Siège',
+        codePostal: '01000',
+        parentHierarchieId: 12,
+        disabled: false,
+        tags: ['a'],
+        address: { zip: 75001 },
+      },
+    };
+
+    /**
+     * Renders a value with `render` and value types over a real Nunjucks environment.
+     * @param value - The value to render.
+     * @param types - The value types.
+     * @returns The rendered value.
+     */
+    function render(value, types) {
+      mockEnv.current = new nunjucks.Environment();
+      return useNunjucks().render(value, context, types);
+    }
+
+    afterEach(() => {
+      mockEnv.current = null;
+    });
+
+    it('should convert the output of the templates reading a typed path', () => {
+      expect(
+        render(
+          {
+            libelle: '{{ entity.libelle }}',
+            codePostal: '{{ entity.codePostal }}',
+            parentHierarchieId: '{{ entity.parentHierarchieId }}',
+            disabled: '{{ entity.disabled }}',
+          },
+          {
+            'entity.parentHierarchieId': 'Long',
+            'entity.disabled': 'Boolean',
+            'entity.codePostal': 'String',
+          }
+        )
+      ).toEqual({
+        libelle: 'Siège',
+        codePostal: '01000',
+        parentHierarchieId: 12,
+        disabled: false,
+      });
+    });
+
+    it('should convert a typed lookup wherever it is in the value', () => {
+      expect(
+        render(
+          {
+            servicesFonctions: [
+              { anahServiceId: '{{ entity.parentHierarchieId }}' },
+            ],
+            nested: { zip: '{{ entity.address.zip }}' },
+          },
+          {
+            'entity.parentHierarchieId': 'Integer',
+            'entity.address.zip': 'Integer',
+          }
+        )
+      ).toEqual({
+        servicesFonctions: [{ anahServiceId: 12 }],
+        nested: { zip: 75001 },
+      });
+      expect(
+        render('{{ entity.parentHierarchieId }}', {
+          'entity.parentHierarchieId': 'Integer',
+        })
+      ).toBe(12);
+    });
+
+    it('should not convert by the key of the value', () => {
+      expect(
+        render(
+          { parentHierarchieId: '{{ entity.parentHierarchieId }}' },
+          { parentHierarchieId: 'Integer' }
+        )
+      ).toEqual({ parentHierarchieId: '12' });
+    });
+
+    it('should keep every value as a string without types', () => {
+      expect(
+        render({ parentHierarchieId: '{{ entity.parentHierarchieId }}' })
+      ).toEqual({ parentHierarchieId: '12' });
+    });
+
+    it('should convert an empty output of a typed lookup to null', () => {
+      expect(
+        render(
+          {
+            parentHierarchieId: '{{ entity.missing }}',
+            name: '{{ entity.libelle }}{{ entity.missing }}',
+          },
+          { 'entity.missing': 'Double' }
+        )
+      ).toEqual({ parentHierarchieId: null, name: 'Siège' });
+    });
+
+    it('should keep the templates that are not a single lookup as strings', () => {
+      expect(
+        render(
+          {
+            sum: '{{ entity.parentHierarchieId + 1 }}',
+            text: 'id {{ entity.parentHierarchieId }}',
+          },
+          { 'entity.parentHierarchieId': 'Integer' }
+        )
+      ).toEqual({ sum: '13', text: 'id 12' });
+    });
+
+    it('should keep a lookup resolved to an array or an object as-is', () => {
+      expect(
+        render(
+          { tags: '{{ entity.tags }}', address: '{{ entity.address }}' },
+          {
+            'entity.tags': 'Integer',
+            'entity.address': 'Integer',
+            'entity.address.zip': 'String',
+          }
+        )
+      ).toEqual({ tags: ['a'], address: { zip: 75001 } });
+    });
+
+    it('should return a value that is not a string, an array or a plain object as-is', () => {
+      class Payload {
+        constructor() {
+          this.id = '12';
+        }
+      }
+      const payload = new Payload();
+
+      expect(render(payload, { 'entity.parentHierarchieId': 'Integer' })).toBe(
+        payload
+      );
+    });
+  });
+
   describe('Test function: renderJson', () => {
     const context = {
       form: {
