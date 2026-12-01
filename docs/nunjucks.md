@@ -57,14 +57,21 @@ A string that is a **single dotted lookup** resolving to a plain object or an ar
 
 ```ts
 render<T>(value: T, context: Record<string, unknown>): RenderResult<T>
+render<T>(value: T, context: Record<string, unknown>, types: LinPulsarValueTypes | undefined): TypedRenderResult<T>
 ```
+
+`render` has two overloads:
+
+- **Without `types`**, the rendered values stay strings (or the object or array a single lookup resolves to), and the return type is [`RenderResult<T>`](./types-and-interfaces.md#renderresult).
+- **With `types`**, the outputs of the templates reading a typed path are converted to numbers, booleans or `null` (see [Typed values](#typed-values)), and the return type is [`TypedRenderResult<T>`](./types-and-interfaces.md#typedrenderresult). Passing `undefined` converts nothing but still returns `TypedRenderResult<T>`, so that an optional value, such as `getFieldTypes(props.formFields, 'entity')` or a prop, can be passed as-is; narrow the result before use.
 
 ### Parameters
 
-| Parameter | Type                      | Required | Description                                                                                   |
-| --------- | ------------------------- | -------- | --------------------------------------------------------------------------------------------- |
-| `value`   | `T`                       | yes      | The value to process. Can be a string, array, plain object, or any other type.                |
-| `context` | `Record<string, unknown>` | yes      | The Nunjucks template context. Variables declared here are available inside template strings. |
+| Parameter | Type                      | Required | Description                                                                                                     |
+| --------- | ------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
+| `value`   | `T`                       | yes      | The value to process. Can be a string, array, plain object, or any other type.                                  |
+| `context` | `Record<string, unknown>` | yes      | The Nunjucks template context. Variables declared here are available inside template strings.                   |
+| `types`   | `LinPulsarValueTypes`     | no       | The value types, by dot-notation path of the context value a template reads. See [Typed values](#typed-values). |
 
 ### Returns
 
@@ -84,6 +91,49 @@ If the whole string is a single property lookup — `{{ entity }}`, `{{ entity.d
 Every segment in the path must be an own property of a plain object. Class instances and arrays are not traversed. Vue `reactive()` proxies over plain objects are treated as plain objects and are traversed, and those over arrays are resolved as arrays. The Vue proxies and refs nested in the arrays and plain objects of the resolved value are unwrapped before it is cloned, and its cycles and shared references are kept. Everything else stays a string: templates with multiple expressions, filters, operators, function calls, bracket notation (`{{ entity['details'] }}`), lookups that resolve to anything other than a plain object or an array, and whitespace-control syntax (`{{- entity.details -}}`). Path segments named `__proto__`, `constructor` or `prototype` are never resolved.
 
 > Because a template can yield an object or an array here, `render` is typed `string | Record<string, unknown> | unknown[]` for a string input. When a single value must be a string, use [`renderString`](#renderstring) instead.
+
+### Typed values
+
+Nunjucks always renders a string: `'{{ entity.parentId }}'` gives `'12'`, even when `parentId` is the number `12`. `types` gives the type of the context values, by the dot-notation path a template reads them at (`{ 'entity.parentId': 'Long' }`). Each template made of a **single lookup** of a typed path (`'{{ entity.parentId }}'`), wherever it is in `value` (a body key, a nested object, an array item), has its output converted with `convertValue`:
+
+| Type                         | Result                                                     |
+| ---------------------------- | ---------------------------------------------------------- |
+| `Integer`, `Long`            | a whole number (`'12'` → `12`)                             |
+| `Float`, `Double`            | a number (`'12.5'` → `12.5`)                               |
+| `Boolean`                    | `true` or `false` (`'true'` → `true`)                      |
+| `String`, any other, no type | the rendered string, unchanged (`'01000'` stays `'01000'`) |
+
+The type names are the backend ones (`LinPulsarValueType`), matched case-insensitively: `long` or `LONG` convert like `Long`. Only numbers written in decimal are converted: `'0x10'`, `'0b11'` or `'Infinity'` are kept as strings, as are `'1e3'` and `'12.0'` for an `Integer` or a `Long`. An `Integer` or a `Long` beyond `Number.MAX_SAFE_INTEGER` (2^53 - 1) is kept as a string too, so that it is never rounded. A `Float` or a `Double` has no such guard: like any JavaScript number, a value beyond `Number.MAX_SAFE_INTEGER` or with more than 15 to 17 significant digits is rounded (`'9007199254740993'` gives `9007199254740992`). Type an identifier as `Integer` or `Long`, or keep it as a `String`, never as a `Float` or a `Double`.
+
+For a converted type, an empty output gives `null`. An output that does not hold a value of the type (`'abc'` for `Integer`) is kept as a string, for the API to reject it. Only a single lookup is converted: an expression (`'{{ entity.parentId + 1 }}'`), a filter or a template mixing text (`'id {{ entity.parentId }}'`) stays a string, whatever `types`. A lookup resolved to a plain object or an array (`'{{ entity.address }}'`) is returned as-is: neither it nor the values inside it are converted.
+
+With `types`, `render` returns a [`TypedRenderResult`](./types-and-interfaces.md#typedrenderresult): a string may also become a number, a boolean or `null`, so narrow it before use.
+
+[`getFieldTypes`](./services.md#getfieldtypes) builds `types` from attribute configurations, such as the `formFields` of a form, using their `type`. Its `prefix` is the path of the attributes in the context (`'entity'` gives `entity.<name>`). A value that is not a form field can be typed by adding its path:
+
+```ts
+import { getFieldTypes, useNunjucks } from '@linagora/lin-pulsar-core';
+
+const { render } = useNunjucks();
+const formFields = [
+  { name: 'libelle', type: 'String', input: 'Text' },
+  { name: 'anahServiceId', type: 'Long', input: 'DynamicList' },
+];
+
+render(
+  {
+    libelle: '{{ entity.libelle }}',
+    parentHierarchieId: '{{ entity.parentHierarchieId }}',
+    servicesFonctions: [{ anahServiceId: '{{ entity.anahServiceId }}' }],
+  },
+  { entity: { libelle: 'Siège', parentHierarchieId: 12, anahServiceId: 42 } },
+  {
+    ...getFieldTypes(formFields, 'entity'),
+    'entity.parentHierarchieId': 'Long',
+  }
+);
+// → { libelle: 'Siège', parentHierarchieId: 12, servicesFonctions: [{ anahServiceId: 42 }] }
+```
 
 ### Examples
 
