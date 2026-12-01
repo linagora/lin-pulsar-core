@@ -1946,15 +1946,19 @@ const filterSet = LinPulsarFilterSet.fromString(
 ### RenderResult
 
 Return type of `render` from [`useNunjucks`](./nunjucks.md#render), computed recursively from the type of the rendered
-value. Shown here with its internal helper aliases inlined.
+value. Shown here with its internal helper aliases inlined. `S` is the type a string becomes once rendered: it
+defaults to `string | Record<string, unknown> | unknown[]`, and [`TypedRenderResult`](#typedrenderresult) widens it.
 
 ```ts
-export type RenderResult<T> = T extends string
-  ? string | Record<string, unknown> | unknown[]
+export type RenderResult<
+  T,
+  S = string | Record<string, unknown> | unknown[],
+> = T extends string
+  ? S
   : T extends ReadonlyArray<infer U>
-    ? RenderResult<U>[]
+    ? RenderResult<U, S>[]
     : T extends Record<string, unknown>
-      ? { [K in keyof T]: RenderResult<T[K]> }
+      ? { [K in keyof T]: RenderResult<T[K], S> }
       : T;
 ```
 
@@ -1993,6 +1997,79 @@ const rendered = render(field, { entity });
 if (typeof rendered.label === 'string') {
   // rendered.label is a string here
 }
+```
+
+### TypedRenderResult
+
+Return type of `render` from [`useNunjucks`](./nunjucks.md#typed-values) called with value types: like
+[`RenderResult`](#renderresult), but a string may also become the number, the boolean or the `null` its type converts
+it to.
+
+```ts
+export type TypedRenderResult<T> = RenderResult<
+  T,
+  string | Record<string, unknown> | unknown[] | number | boolean | null
+>;
+```
+
+`RenderResult` takes the type a string becomes as an optional second parameter, which defaults to
+`string | Record<string, unknown> | unknown[]`.
+
+**Example:**
+
+```ts
+const body = render(
+  { id: '{{ entity.id }}' },
+  { entity },
+  { 'entity.id': 'Long' }
+);
+// body.id: string | Record<string, unknown> | unknown[] | number | boolean | null
+
+if (typeof body.id === 'number') {
+  // body.id is a number here
+}
+```
+
+---
+
+## 🔢 Value types
+
+Types used to convert the output of the Nunjucks `render` (see [Typed values](./nunjucks.md#typed-values)) with
+[`convertValue`](./services.md#convertvalue) and [`getFieldTypes`](./services.md#getfieldtypes).
+
+### LinPulsarValueType
+
+The value types `convertValue` converts, named like the backend types (`DynamicEntityMapperImpl.resolveClass`) and
+matched case-insensitively (`Integer`, `LONG`). Any other type, such as `String`, keeps the value as it is.
+
+```ts
+export type LinPulsarValueType =
+  'integer' | 'long' | 'float' | 'double' | 'boolean';
+```
+
+| Type              | Converts a string to                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| `integer`, `long` | a whole number written in decimal, kept as a string beyond `Number.MAX_SAFE_INTEGER` |
+| `float`, `double` | a number written in decimal, rounded like any JavaScript number                      |
+| `boolean`         | `true` or `false`, case-insensitively                                                |
+
+### LinPulsarValueTypes
+
+Value types, keyed by the dot-notation path of the context value a template reads. The values are free strings, such
+as the `type` of an attribute configuration: only the [`LinPulsarValueType`](#linpulsarvaluetype) names convert.
+
+```ts
+export type LinPulsarValueTypes = Record<string, string | undefined>;
+```
+
+**Example:**
+
+```ts
+const types: LinPulsarValueTypes = {
+  'entity.parentId': 'Long',
+  'entity.enabled': 'Boolean',
+  'entity.codePostal': 'String', // kept as a string
+};
 ```
 
 ---
@@ -2099,6 +2176,9 @@ if (typeof rendered.label === 'string') {
 | `ValueFormatter`                       | Contract every formatter implementation must satisfy (internal, not re-exported)                                  |
 | `FormatterConfiguration`               | Formatting properties mixed into field and column definitions                                                     |
 | `RenderResult`                         | Return type of the Nunjucks `render`, computed from the input type                                                |
+| `TypedRenderResult`                    | Return type of the Nunjucks `render` with value types: strings may become numbers, booleans or `null`             |
+| `LinPulsarValueType`                   | The value types `convertValue` converts: `integer`, `long`, `float`, `double`, `boolean` (case-insensitive)       |
+| `LinPulsarValueTypes`                  | Value types, keyed by the dot-notation path of the context value a template reads                                 |
 
 These types enforce **consistency and type safety** across all front-end modules and plugins.
 

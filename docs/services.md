@@ -818,6 +818,7 @@ This service focuses on **immutability**, **deep operations**, and **safe object
 | [`getNestedValue`](#getnestedvalue)         | Reads the value located at a dot-notation path inside an object     |
 | [`setNestedValue`](#setnestedvalue)         | Immutably sets the value located at a dot-notation path             |
 | [`isObject`](#isobject)                     | Determines whether a value is a non-null plain object               |
+| [`isPlainObject`](#isplainobject)           | Determines whether a value is an object of prototype `Object`       |
 | [`renameKeys`](#renamekeys)                 | Recursively renames keys of an object using a provided key modifier |
 | [`deepEqual`](#deepequal)                   | Performs a deep equality check between two values                   |
 | [`deepEqualUnordered`](#deepequalunordered) | Performs a deep equality check ignoring array element order         |
@@ -829,6 +830,7 @@ import {
   getNestedValue,
   setNestedValue,
   isObject,
+  isPlainObject,
   renameKeys,
   deepEqual,
   deepEqualUnordered,
@@ -1091,6 +1093,43 @@ isObject({}); // true
 isObject([]); // false
 isObject(null); // false
 isObject('text'); // false
+```
+
+---
+
+### `isPlainObject`
+
+Determines whether a value is a **plain object**, that is an object whose prototype is `Object.prototype`.
+
+Unlike `isObject`, it rejects class instances (`new Date()`, `new Map()`) and objects without prototype
+(`Object.create(null)`). A Vue `reactive()` proxy over a plain object is a plain object.
+
+#### Signature
+
+```ts
+isPlainObject(value: unknown): value is PlainObject;
+```
+
+#### Parameters
+
+| Parameter | Type      | Description   |
+| --------- | --------- | ------------- |
+| `value`   | `unknown` | Value to test |
+
+#### Returns
+
+| Type      | Description                                            |
+| --------- | ------------------------------------------------------ |
+| `boolean` | `true` if the prototype of value is `Object.prototype` |
+
+#### Example
+
+```ts
+isPlainObject({}); // true
+isPlainObject(reactive({})); // true
+isPlainObject([]); // false
+isPlainObject(new Date()); // false
+isPlainObject(Object.create(null)); // false
 ```
 
 ---
@@ -1683,6 +1722,108 @@ uiEventSubject.subscribe((event) => {
     // ...
   }
 });
+```
+
+---
+
+## 🔢 Value Type Service
+
+Converts the strings rendered by Nunjucks to the type of the value they hold, so that a request body sends `12` rather
+than `'12'`. [`render`](./nunjucks.md#typed-values) uses it when given value types.
+
+| Function                          | Description                                                         |
+| --------------------------------- | ------------------------------------------------------------------- |
+| [`convertValue`](#convertvalue)   | Converts a string to a value type (`Integer`, `Long`, `Boolean`, …) |
+| [`getFieldTypes`](#getfieldtypes) | Builds the value types of attribute configurations, by context path |
+
+```ts
+import { convertValue, getFieldTypes } from '@linagora/lin-pulsar-core';
+```
+
+---
+
+### `convertValue`
+
+Converts a string to the given value type ([`LinPulsarValueType`](./types-and-interfaces.md#linpulsarvaluetype)),
+matched case-insensitively.
+
+#### Signature
+
+```ts
+convertValue(value: unknown, type: string | undefined): unknown;
+```
+
+#### Parameters
+
+| Parameter | Type                  | Description                                                   |
+| --------- | --------------------- | ------------------------------------------------------------- |
+| `value`   | `unknown`             | The value to convert. Only a string is converted              |
+| `type`    | `string \| undefined` | The value type. `undefined` or any other type keeps the value |
+
+#### Returns
+
+| Value              | When                                                                        |
+| ------------------ | --------------------------------------------------------------------------- |
+| a number           | `integer` or `long`: a decimal whole number up to `Number.MAX_SAFE_INTEGER` |
+| a number           | `float` or `double`: a finite decimal number                                |
+| a boolean          | `boolean`: `true` or `false`, case-insensitively                            |
+| `null`             | a converted type, and an empty or blank string                              |
+| `value`, unchanged | any other case: not a string, another type, or a string not of the type     |
+
+A number not written in decimal (`'0x10'`, `'0b11'`, `'Infinity'`) is never converted, and neither are `'1e3'` or
+`'12.0'` for an `integer` or a `long`.
+
+#### Example
+
+```ts
+convertValue('12', 'Long'); // 12
+convertValue('12.5', 'double'); // 12.5
+convertValue(' TRUE ', 'Boolean'); // true
+convertValue('', 'Integer'); // null
+convertValue('0x10', 'Integer'); // '0x10'
+convertValue('9007199254740993', 'Long'); // '9007199254740993', never rounded
+convertValue('01000', 'String'); // '01000'
+```
+
+---
+
+### `getFieldTypes`
+
+Builds the value types ([`LinPulsarValueTypes`](./types-and-interfaces.md#linpulsarvaluetypes)) of a list of attribute
+configurations, such as the `formFields` of a form, from their `type`. The attributes without a type are left out.
+
+#### Signature
+
+```ts
+getFieldTypes(
+  fields: Pick<LinPulsarAttributeConfiguration, 'name' | 'type'>[] | undefined,
+  prefix?: string
+): LinPulsarValueTypes;
+```
+
+#### Parameters
+
+| Parameter | Type                                                                     | Description                                                          |
+| --------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `fields`  | `Pick<LinPulsarAttributeConfiguration, 'name' \| 'type'>[] \| undefined` | The attribute configurations                                         |
+| `prefix`  | `string`                                                                 | The path of the attributes in the template context, such as `entity` |
+
+#### Returns
+
+The value types, keyed by `<prefix>.<name>`, or by `<name>` without a prefix.
+
+#### Example
+
+```ts
+getFieldTypes(
+  [
+    { name: 'libelle', type: 'String' },
+    { name: 'parentId', type: 'Long' },
+    { name: 'comment' },
+  ],
+  'entity'
+);
+// { 'entity.libelle': 'String', 'entity.parentId': 'Long' }
 ```
 
 ---
