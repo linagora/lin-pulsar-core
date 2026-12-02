@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.1.14](https://github.com/linagora/lin-pulsar-core/compare/v0.1.13...v0.1.14) (2026-12-02)
+
+
+### Features
+
+* convert the rendered values to their types in render ([15ac574](https://github.com/linagora/lin-pulsar-core/commit/15ac574e4caf2199a1948164884579bdb07f166c))
+
 ### [0.1.13](https://github.com/linagora/lin-pulsar-core/compare/v0.1.12...v0.1.13) (2026-11-30)
 
 ### [0.1.12](https://github.com/linagora/lin-pulsar-core/compare/v0.1.11...v0.1.12) (2026-11-27)
