@@ -12,6 +12,7 @@ sequenceDiagram
   Host->>Core: setPiniaStore, setNunjucksEnv, setI18nInstance,<br/>setHttpClient, setDayjsInstance, setUiDesign
   Host->>Host: Authenticate the user
   Host->>Core: useLinPulsarUserStore().setUserFromClaims()
+  Host->>Core: useLinPulsarUserStore().setUserAttributes()
   Host->>Core: linPulsarModuleFederation.init({ router, remotes, modules, extraZones })
   Core->>Remote: Load module lifecycles
   Core->>Remote: setup → configure → initialize → ready → postInit
@@ -80,6 +81,18 @@ with all remotes (see [LinPulsarUser](./types-and-interfaces.md#-linpulsaruser))
 import { useLinPulsarUserStore } from '@linagora/lin-pulsar-core';
 
 useLinPulsarUserStore().setUserFromClaims(idTokenClaims);
+```
+
+The data of the application about the user that the token does not carry, such as permissions loaded from the
+backend, is stored in the user attributes, then read by any remote (see
+[User attributes](./types-and-interfaces.md#user-attributes)):
+
+```ts
+const userStore = useLinPulsarUserStore();
+
+userStore.setUserAttributes({ permissions: await getMyPermissions() });
+
+const permissions = userStore.getUserAttribute<UserPermissions>('permissions');
 ```
 
 ### 1.4 Initialize the federated modules
