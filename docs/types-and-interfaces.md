@@ -77,6 +77,9 @@ export interface LinPulsarUser {
 
   /** The list of roles assigned to the user. */
   roles: string[];
+
+  /** Data of the application about the user, free per application. */
+  attributes: Record<string, unknown>;
 }
 ```
 
@@ -102,6 +105,32 @@ const { user, isAuthenticated } = storeToRefs(useLinPulsarUserStore());
 
 `setUserFromClaims()` maps the `sub`, `email`, `name` and `roles` claims to `username`, `email`, `fullName` and
 `roles`.
+
+### User attributes
+
+`attributes` holds the data of the application about the user that the ID token does not carry, such as permissions
+loaded from the backend. lin-pulsar-core gives no meaning to its keys: each application puts what it needs there. It
+is empty by default.
+
+- `setUserAttributes(attributes)` merges the given attributes: the given keys are added or replaced, the other ones are
+  kept.
+- `getUserAttribute<T>(key)` returns the value of an attribute, typed by the caller, or `undefined` when it is not set.
+- `setUserFromClaims()` keeps the attributes, so that a token renewal does not erase them.
+
+```ts
+import { useLinPulsarUserStore } from '@linagora/lin-pulsar-core';
+
+const userStore = useLinPulsarUserStore();
+
+// Host side, once the user is authenticated
+userStore.setUserAttributes({ permissions: await getMyPermissions() });
+
+// Anywhere, typed reading
+const permissions = userStore.getUserAttribute<UserPermissions>('permissions');
+```
+
+Code that receives the `user` of the store reads the attributes directly, such as `user.attributes.permissions`, or
+`{{ user.attributes.permissions }}` in a Nunjucks template rendered with the user in its context.
 
 ---
 
