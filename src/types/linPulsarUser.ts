@@ -47,4 +47,10 @@ export interface LinPulsarUser {
    * The list of roles assigned to the user.
    */
   roles: string[];
+
+  /**
+   * Data of the application about the user, free per application, such as permissions loaded from the backend.
+   * Filled with `setUserAttributes` and read with `getUserAttribute` of `useLinPulsarUserStore`.
+   */
+  attributes: Record<string, unknown>;
 }

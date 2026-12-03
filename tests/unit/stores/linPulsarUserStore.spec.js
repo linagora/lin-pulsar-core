@@ -27,6 +27,7 @@ describe('Test store: linPulsarUserStore', () => {
         fullName: '',
         roles: [],
         username: '',
+        attributes: {},
       });
       expect(store.isAuthenticated).toBe(false);
     });
@@ -48,8 +49,19 @@ describe('Test store: linPulsarUserStore', () => {
         email: 'alice@example.com',
         fullName: 'Alice Dupont',
         roles: ['admin', 'user'],
+        attributes: {},
       });
       expect(store.isAuthenticated).toBe(true);
+    });
+
+    it('should keep the attributes already set on the user', () => {
+      store.setUserAttributes({ permissions: { superAdmin: true } });
+
+      store.setUserFromClaims({ sub: 'user-123', roles: [] });
+
+      expect(store.user.attributes).toEqual({
+        permissions: { superAdmin: true },
+      });
     });
 
     it('should set email to empty string when claim is not a string', () => {
@@ -127,6 +139,38 @@ describe('Test store: linPulsarUserStore', () => {
       store.setUserFromClaims(claims);
 
       expect(store.user.username).toBe('unique-sub-value');
+    });
+  });
+
+  describe('Test action: setUserAttributes', () => {
+    it('should add or replace the given keys, and keep the other ones', () => {
+      store.setUserAttributes({ permissions: ['read'], locale: 'fr-FR' });
+
+      store.setUserAttributes({ permissions: ['read', 'write'], team: 'A' });
+
+      expect(store.user.attributes).toEqual({
+        permissions: ['read', 'write'],
+        locale: 'fr-FR',
+        team: 'A',
+      });
+    });
+  });
+
+  describe('Test getter: getUserAttribute', () => {
+    it('should return the value of an attribute set on the user', () => {
+      const permissions = { superAdmin: true };
+      store.setUserAttributes({ permissions });
+
+      expect(store.getUserAttribute('permissions')).toEqual(permissions);
+    });
+
+    it('should return undefined when the attribute is not set', () => {
+      expect(store.getUserAttribute('permissions')).toBeUndefined();
+    });
+
+    it('should not read an attribute from the prototype chain', () => {
+      expect(store.getUserAttribute('toString')).toBeUndefined();
+      expect(store.getUserAttribute('constructor')).toBeUndefined();
     });
   });
 });
