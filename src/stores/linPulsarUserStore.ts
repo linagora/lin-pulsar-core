@@ -55,15 +55,33 @@ const _useLinPulsarUserStore = defineStore('LinPulsarUserStore', {
    * @returns The initial state of the user store.
    */
   state: (): LinPulsarUserState => ({
-    user: { username: '', email: '', fullName: '', roles: [] },
+    user: { username: '', email: '', fullName: '', roles: [], attributes: {} },
     isAuthenticated: false,
   }),
+
+  getters: {
+    /**
+     * Returns a function reading an attribute of the user, typed by the caller.
+     * Only the attributes set on the user are read: a key such as `toString`
+     * is not looked up in the prototype chain.
+     * @param state - The store state.
+     * @returns A function accepting an attribute key and returning its value,
+     *   or `undefined` when the attribute is not set.
+     */
+    getUserAttribute:
+      (state) =>
+      <T>(key: string): T | undefined =>
+        Object.hasOwn(state.user.attributes, key)
+          ? (state.user.attributes[key] as T)
+          : undefined,
+  },
 
   actions: {
     /**
      * Populates the store from the claims of an OIDC ID token.
      * Maps `sub` → username, `email`, `name` → fullName, `roles` → roles,
-     * and flips `isAuthenticated` to true.
+     * and flips `isAuthenticated` to true. The user attributes are kept, so
+     * that a token renewal does not erase the data of the application.
      * @param claims The decoded ID token claims provided by oidc-client-ts.
      */
     setUserFromClaims(claims: IdTokenClaims) {
@@ -75,8 +93,18 @@ const _useLinPulsarUserStore = defineStore('LinPulsarUserStore', {
         roles: Array.isArray(rawRoles)
           ? rawRoles.filter((role) => typeof role === 'string')
           : [],
+        attributes: this.user.attributes,
       };
       this.isAuthenticated = true;
+    },
+
+    /**
+     * Merges the given attributes into the user attributes: the given keys
+     * are added or replaced, the other ones are kept.
+     * @param attributes The attributes to merge.
+     */
+    setUserAttributes(attributes: Record<string, unknown>) {
+      this.user.attributes = { ...this.user.attributes, ...attributes };
     },
   },
 });
