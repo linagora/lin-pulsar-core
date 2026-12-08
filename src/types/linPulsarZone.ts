@@ -25,6 +25,7 @@
  */
 
 import type { Component } from 'vue';
+import type { AclRule } from './acl';
 
 /**
  * Base model shared by all zone entry variants.
@@ -37,6 +38,12 @@ export interface BaseLinPulsarZoneEntry {
    * compatible with Vue’s component system.
    */
   props?: Record<string, unknown>;
+
+  /**
+   * Optional ACL rule deciding whether the entry is rendered, evaluated with the `entity` attribute given to the
+   * zone renderer (for example the row of a table for its row actions).
+   */
+  acl?: AclRule;
 }
 
 /**

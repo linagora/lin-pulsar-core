@@ -25,7 +25,10 @@
  */
 
 import { defineStore } from 'pinia';
+import { useLinPulsarAcl } from '../composables/useLinPulsarAcl';
+import { toAclEntity } from '../services/aclService';
 import { getPiniaStore } from '../services/piniaStoreService';
+import type { AclRule } from '../types/acl';
 import type { LinPulsarZoneEntry } from '../types/linPulsarZone';
 
 /**
@@ -57,13 +60,33 @@ const _useLinPulsarZoneStore = defineStore('LinPulsarZoneStore', {
   getters: {
     /**
      * Returns a function that checks whether a zone has at least one registered entry,
-     * meaning its renderer produces content.
+     * whatever its ACL rule. Use `hasAllowedZoneEntries` to know whether its renderer
+     * produces content for the current user.
      * @param state - The store state.
      * @returns A function accepting a zone name and returning true when the zone holds
      *   at least one entry, false otherwise.
      */
     hasZoneEntries: (state) => (zone: string) =>
       (state.zones[zone]?.length ?? 0) > 0,
+
+    /**
+     * Returns a function that checks whether a zone has at least one entry allowed by its
+     * ACL rule for the current user, meaning its renderer produces content.
+     * @param state - The store state.
+     * @returns A function accepting a zone name and the entity given to its renderer, and
+     *   returning true when one entry of the zone is allowed, false otherwise. The ACL
+     *   rules receive the entity only when it is an object, as in the renderer.
+     */
+    hasAllowedZoneEntries:
+      (state) =>
+      (zone: string, entity?: unknown): boolean => {
+        const { isAllowed } = useLinPulsarAcl();
+        const aclEntity = toAclEntity(entity);
+
+        return (state.zones[zone] ?? []).some((entry) =>
+          isAllowed(entry.acl, aclEntity)
+        );
+      },
   },
 
   actions: {
@@ -86,13 +109,15 @@ const _useLinPulsarZoneStore = defineStore('LinPulsarZoneStore', {
      * @param zone - The name of the zone.
      * @param plugin - The plugin identifier of the remote component to load.
      * @param props - Optional props passed to the rendered component.
+     * @param acl - Optional ACL rule deciding whether the component is rendered.
      */
     registerPlugin(
       zone: string,
       plugin: string,
-      props?: Record<string, unknown>
+      props?: Record<string, unknown>,
+      acl?: AclRule
     ): void {
-      this.appendEntry(zone, { type: 'federated', plugin, props });
+      this.appendEntry(zone, { type: 'federated', plugin, props, acl });
     },
 
     /**
@@ -101,18 +126,20 @@ const _useLinPulsarZoneStore = defineStore('LinPulsarZoneStore', {
      * @param zone - The name of the zone.
      * @param plugin - The plugin identifier of the remote component to load.
      * @param props - Optional props passed to the rendered component.
+     * @param acl - Optional ACL rule deciding whether the component is rendered.
      */
     registerPluginOnce(
       zone: string,
       plugin: string,
-      props?: Record<string, unknown>
+      props?: Record<string, unknown>,
+      acl?: AclRule
     ): void {
       const isRegistered = this.zones[zone]?.some(
         (entry) => entry.type === 'federated' && entry.plugin === plugin
       );
 
       if (!isRegistered) {
-        this.registerPlugin(zone, plugin, props);
+        this.registerPlugin(zone, plugin, props, acl);
       }
     },
 
@@ -124,13 +151,15 @@ const _useLinPulsarZoneStore = defineStore('LinPulsarZoneStore', {
      * @param zone - The name of the zone.
      * @param component - The name of the component to render.
      * @param props - Optional props passed to the rendered component.
+     * @param acl - Optional ACL rule deciding whether the component is rendered.
      */
     registerComponent(
       zone: string,
       component: string,
-      props?: Record<string, unknown>
+      props?: Record<string, unknown>,
+      acl?: AclRule
     ): void {
-      this.appendEntry(zone, { type: 'component', component, props });
+      this.appendEntry(zone, { type: 'component', component, props, acl });
     },
   },
 });

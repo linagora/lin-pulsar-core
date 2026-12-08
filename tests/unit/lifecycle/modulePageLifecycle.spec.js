@@ -96,6 +96,25 @@ describe('Test function: createModulePageLifecycle', () => {
       ]);
     });
 
+    it('should copy the ACL rule of the module into its navigation menu item', async () => {
+      const module = createModulePageLifecycle({
+        id: 'test-module',
+        name: 'Test Module',
+        version: '1.0.0',
+        dialogZone: 'base-layout.dialogComponent',
+      });
+
+      await module.postInit({
+        ...config,
+        acl: ['canAccessGroupTab'],
+        options: { addNavigationMenu: true },
+      });
+
+      expect(useLinPulsarUiStore().mainNavigationItems[0].acl).toEqual([
+        'canAccessGroupTab',
+      ]);
+    });
+
     it('should not set an activation regex on the navigation menu item when navigationMenuActiveRegex is not provided', async () => {
       const module = createModulePageLifecycle({
         id: 'test-module',

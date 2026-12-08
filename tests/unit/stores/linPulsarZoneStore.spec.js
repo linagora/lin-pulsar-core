@@ -1,7 +1,15 @@
 import { createPinia, setActivePinia } from 'pinia';
+import { useLinPulsarAcl } from 'src/composables/useLinPulsarAcl';
+import { registerAclFunctions } from 'src/services/aclService';
 import * as piniaStoreService from 'src/services/piniaStoreService.ts';
+import { useLinPulsarUserStore } from 'src/stores/linPulsarUserStore';
 import { useLinPulsarZoneStore } from 'src/stores/linPulsarZoneStore';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { computed, ref } from 'vue';
+
+vi.mock('src/composables/useLinPulsarAcl', () => ({
+  useLinPulsarAcl: vi.fn(),
+}));
 
 vi.mock('src/services/piniaStoreService', () => ({
   getPiniaStore: vi.fn(),
@@ -39,6 +47,22 @@ describe('Test store: linPulsarZoneStore', () => {
         plugin: 'test-plugin/TestComponent',
         props: undefined,
       });
+    });
+
+    it('should register the ACL rule of the entry', () => {
+      const store = useLinPulsarZoneStore();
+
+      store.registerPlugin(
+        'list-page.sidebar',
+        'test-plugin/TestComponent',
+        {},
+        ['canManageGroup', '{{ entity.id }}']
+      );
+
+      expect(store.zones['list-page.sidebar'][0].acl).toEqual([
+        'canManageGroup',
+        '{{ entity.id }}',
+      ]);
     });
 
     it('should register multiple entries in the same zone', () => {
@@ -146,6 +170,14 @@ describe('Test store: linPulsarZoneStore', () => {
       expect(store.zones['zone-b']).toHaveLength(1);
     });
 
+    it('should register the ACL rule of the entry', () => {
+      const store = useLinPulsarZoneStore();
+
+      store.registerPluginOnce('zone', 'test-plugin/A', {}, ['canSeeGroup']);
+
+      expect(store.zones.zone[0].acl).toEqual(['canSeeGroup']);
+    });
+
     it('should create zone automatically if it does not exist', () => {
       const store = useLinPulsarZoneStore();
 
@@ -166,6 +198,18 @@ describe('Test store: linPulsarZoneStore', () => {
   });
 
   describe('Test function: registerComponent', () => {
+    it('should register the ACL rule of the entry', () => {
+      const store = useLinPulsarZoneStore();
+
+      store.registerComponent('list-page.sidebar', DIRECT_COMPONENT, {}, [
+        'canEditAccount',
+      ]);
+
+      expect(store.zones['list-page.sidebar'][0].acl).toEqual([
+        'canEditAccount',
+      ]);
+    });
+
     it('should register a component entry in a new zone', () => {
       const store = useLinPulsarZoneStore();
 
@@ -251,6 +295,120 @@ describe('Test store: linPulsarZoneStore', () => {
 
       expect(store.hasZoneEntries('zone-a')).toBe(true);
       expect(store.hasZoneEntries('zone-b')).toBe(false);
+    });
+
+    it('should count the entries refused by their ACL rule', () => {
+      const store = useLinPulsarZoneStore();
+
+      store.registerPlugin('zone-a', 'test-plugin/A', undefined, ['refused']);
+
+      expect(store.hasZoneEntries('zone-a')).toBe(true);
+    });
+  });
+
+  describe('Test getter: hasAllowedZoneEntries', () => {
+    beforeEach(() => {
+      vi.mocked(useLinPulsarAcl).mockReturnValue({
+        isAllowed: vi.fn((acl) => !acl?.includes('refused')),
+      });
+    });
+
+    it('should return false for an unknown zone', () => {
+      const store = useLinPulsarZoneStore();
+
+      expect(store.hasAllowedZoneEntries('unknown-zone')).toBe(false);
+    });
+
+    it('should return true when one entry of the zone is allowed', () => {
+      const store = useLinPulsarZoneStore();
+
+      store.registerPlugin('zone-a', 'test-plugin/A', undefined, ['refused']);
+      store.registerComponent('zone-a', DIRECT_COMPONENT);
+
+      expect(store.hasAllowedZoneEntries('zone-a')).toBe(true);
+    });
+
+    it('should return false when every entry of the zone is refused', () => {
+      const store = useLinPulsarZoneStore();
+
+      store.registerPlugin('zone-a', 'test-plugin/A', undefined, ['refused']);
+      store.registerComponent('zone-a', DIRECT_COMPONENT, undefined, [
+        'refused',
+      ]);
+
+      expect(store.hasAllowedZoneEntries('zone-a')).toBe(false);
+    });
+
+    it('should evaluate the ACL rules with the entity when it is an object', () => {
+      const store = useLinPulsarZoneStore();
+      const entity = { id: '1' };
+      const acl = ['canSee', '{{ entity.id }}'];
+
+      store.registerPlugin('zone-a', 'test-plugin/A', undefined, acl);
+      store.hasAllowedZoneEntries('zone-a', entity);
+
+      expect(useLinPulsarAcl().isAllowed).toHaveBeenCalledWith(acl, entity);
+    });
+
+    it.each([['value'], [['item']], [null]])(
+      'should evaluate the ACL rules without entity when the entity is %j',
+      (entity) => {
+        const store = useLinPulsarZoneStore();
+
+        store.registerPlugin('zone-a', 'test-plugin/A', undefined, ['canSee']);
+        store.hasAllowedZoneEntries('zone-a', entity);
+
+        expect(useLinPulsarAcl().isAllowed).toHaveBeenCalledWith(
+          ['canSee'],
+          undefined
+        );
+      }
+    );
+
+    describe('reactivity', () => {
+      beforeEach(async () => {
+        const actual = await vi.importActual('src/composables/useLinPulsarAcl');
+        vi.mocked(useLinPulsarAcl).mockImplementation(actual.useLinPulsarAcl);
+        registerAclFunctions({
+          isAdmin: ({ user }) => user.roles.includes('ADMIN'),
+          isOwner: ({ user, entity }) => entity.owner === user.username,
+        });
+      });
+
+      it('should be evaluated again in a computed when the user changes', () => {
+        const store = useLinPulsarZoneStore();
+        const userStore = useLinPulsarUserStore();
+        store.registerPlugin('zone-a', 'test-plugin/A', undefined, ['isAdmin']);
+        const hasEntries = computed(() =>
+          store.hasAllowedZoneEntries('zone-a')
+        );
+
+        expect(hasEntries.value).toBe(false);
+
+        userStore.setUserFromClaims({ sub: 'jdoe', roles: ['ADMIN'] });
+
+        expect(hasEntries.value).toBe(true);
+      });
+
+      it('should be evaluated again in a computed when the entity changes', () => {
+        const store = useLinPulsarZoneStore();
+        useLinPulsarUserStore().setUserFromClaims({ sub: 'jdoe' });
+        store.registerPlugin('zone-a', 'test-plugin/A', undefined, ['isOwner']);
+        const entity = ref({ owner: 'other' });
+        const hasEntries = computed(() =>
+          store.hasAllowedZoneEntries('zone-a', entity.value)
+        );
+
+        expect(hasEntries.value).toBe(false);
+
+        entity.value = { owner: 'jdoe' };
+
+        expect(hasEntries.value).toBe(true);
+
+        entity.value.owner = 'other';
+
+        expect(hasEntries.value).toBe(false);
+      });
     });
   });
 });

@@ -29,7 +29,13 @@ import {
   registerRemotes,
 } from '@module-federation/enhanced/runtime';
 import type { Component } from 'vue';
-import type { RouteMeta, RouteRecordRaw, Router } from 'vue-router';
+import type {
+  RouteMeta,
+  RouteRecordNormalized,
+  RouteRecordRaw,
+  Router,
+} from 'vue-router';
+import { useLinPulsarAcl } from '../composables/useLinPulsarAcl';
 import {
   getModuleFederation,
   setModuleFederation,
@@ -43,6 +49,7 @@ import {
 import { getNunjucksEnv } from '../services/nunjucksService';
 import { getNestedValue, merge, renameKeys } from '../services/objectService';
 import { useLinPulsarZoneStore } from '../stores/linPulsarZoneStore';
+import type { AclRule } from '../types/acl';
 import type {
   LinPulsarModuleFederationInitOptions,
   LinPulsarModuleFederationPhaseRunner,
@@ -136,8 +143,20 @@ function isModuleComponentRef(value: unknown): value is ModuleComponentRef {
 }
 
 /**
- * Checks that a value is a zone definition: an object carrying a `zone` name and exactly one of a `plugin` or a
- * `component` name.
+ * Checks that a value is absent or is an ACL rule: an array of strings.
+ * @param value - The value to check.
+ * @returns `true` when the value is `undefined` or a valid ACL rule.
+ */
+function isOptionalAclRule(value: unknown): value is AclRule | undefined {
+  return (
+    value === undefined ||
+    (Array.isArray(value) && value.every((item) => typeof item === 'string'))
+  );
+}
+
+/**
+ * Checks that a value is a zone definition: an object carrying a `zone` name, exactly one of a `plugin` or a
+ * `component` name and, when set, an ACL rule.
  * @param value - The value to check.
  * @returns `true` when the value is a valid zone definition.
  */
@@ -146,7 +165,7 @@ function isModuleZoneDefinition(value: unknown): value is ModuleZoneDefinition {
     return false;
   }
 
-  const { zone, plugin, component } = value as Record<string, unknown>;
+  const { zone, plugin, component, acl } = value as Record<string, unknown>;
   const targets = [plugin, component];
 
   return (
@@ -154,7 +173,8 @@ function isModuleZoneDefinition(value: unknown): value is ModuleZoneDefinition {
     targets.every(
       (target) => target === undefined || typeof target === 'string'
     ) &&
-    targets.filter((target) => target !== undefined).length === 1
+    targets.filter((target) => target !== undefined).length === 1 &&
+    isOptionalAclRule(acl)
   );
 }
 
@@ -175,7 +195,7 @@ const MODULE_CONFIG_REF_FIELDS = [
 /**
  * Checks that a value is a module host configuration: an object carrying the string fields consumed by the host
  * (`instanceId`, `remoteName`, `basePath`), valid module element references (`lifecycleRemote`, `routesRemote`,
- * `i18nRemote`) and, when set, valid zone definitions.
+ * `i18nRemote`) and, when set, valid zone definitions and a valid ACL rule.
  * @param value - The value to check.
  * @returns `true` when the value is a valid module host configuration.
  */
@@ -197,7 +217,8 @@ function isModuleHostConfig(
     ) &&
     (config.zones === undefined ||
       (Array.isArray(config.zones) &&
-        config.zones.every(isModuleZoneDefinition)))
+        config.zones.every(isModuleZoneDefinition))) &&
+    isOptionalAclRule(config.acl)
   );
 }
 
@@ -231,7 +252,7 @@ async function getExtraZones(files: string[]): Promise<ModuleZoneDefinition[]> {
  * Registers zone definitions in the zone store.
  *
  * An entry carrying a `component` references a local component by name, while an entry carrying a `plugin` references
- * an element exposed through module federation.
+ * an element exposed through module federation. The ACL rule of the definition is kept on the entry.
  * @param zones - The zone definitions to register.
  */
 function registerZones(zones: ModuleZoneDefinition[]): void {
@@ -242,13 +263,15 @@ function registerZones(zones: ModuleZoneDefinition[]): void {
       linPulsarZoneStore.registerComponent(
         zoneDefinition.zone,
         zoneDefinition.component,
-        zoneDefinition.props
+        zoneDefinition.props,
+        zoneDefinition.acl
       );
     } else if ('plugin' in zoneDefinition && zoneDefinition.plugin) {
       linPulsarZoneStore.registerPlugin(
         zoneDefinition.zone,
         zoneDefinition.plugin,
-        zoneDefinition.props
+        zoneDefinition.props,
+        zoneDefinition.acl
       );
     }
   });
@@ -387,10 +410,32 @@ function toRouteRecordRaw(
     },
     children:
       route.children?.map((child) => toRouteRecordRaw(child, config)) || [],
-    meta: route.meta
-      ? (renderMeta(route.meta, config) as RouteMeta)
-      : undefined,
+    meta: renderRouteMeta(route, config),
   };
+}
+
+/**
+ * Renders the meta of a route and adds the ACL rule of its module as `acl`.
+ *
+ * The ACL rule is added after rendering and is not rendered itself: its arguments are rendered with `{ user, entity }`
+ * when the route guard evaluates it, whereas the meta is rendered at startup with `{ config }` only.
+ * @param route - The route whose meta is rendered.
+ * @param config - Module host configuration for templating, holding the ACL rule of the module.
+ * @returns The rendered meta, or `undefined` when the route has neither meta nor ACL rule.
+ */
+function renderRouteMeta(
+  route: LinPulsarRoute,
+  config: ModuleHostConfig<unknown>
+): RouteMeta | undefined {
+  const meta = route.meta
+    ? (renderMeta(route.meta, config) as RouteMeta)
+    : undefined;
+
+  if (!config.acl) {
+    return meta;
+  }
+
+  return { ...meta, acl: config.acl };
 }
 
 /**
@@ -607,6 +652,46 @@ const phaseRunners: Record<
 };
 
 /**
+ * Installs the route guard refusing the routes whose ACL rule is refused for the current user.
+ *
+ * A route is refused when the ACL rule in the meta of one of its matched records is refused; the rule is evaluated
+ * without entity. A refused navigation is redirected to the first navigation menu item allowed for the user, or to the
+ * registered fallback redirect. It is cancelled instead when that target is refused too, or is the refused route
+ * itself. The `redirect` of a route record is not followed (`router.resolve()` does not follow it): a target that is
+ * a redirect record leading back to a refused route still causes a redirection loop.
+ * @param router - The host application router.
+ */
+function installAclGuard(router: Router): void {
+  router.beforeEach((to) => {
+    const { isAllowed, resolveRedirect } = useLinPulsarAcl();
+    /**
+     * Checks whether the ACL rule of one of the matched route records is refused.
+     * @param matched - The matched route records.
+     * @returns Whether the route is refused.
+     */
+    const isRefused = (matched: RouteRecordNormalized[]) =>
+      matched.some(
+        (record) => !isAllowed(record.meta.acl as AclRule | undefined)
+      );
+
+    if (!isRefused(to.matched)) {
+      return true;
+    }
+
+    const redirect = router.resolve(resolveRedirect());
+
+    if (redirect.fullPath === to.fullPath || isRefused(redirect.matched)) {
+      console.error(
+        `[LinPulsar Core] Access to ${to.fullPath} is refused and its redirection target ${redirect.fullPath} is refused too: navigation cancelled.`
+      );
+      return false;
+    }
+
+    return redirect.fullPath;
+  });
+}
+
+/**
  * Initializes Module Federation and all federated modules declared by the host application.
  *
  * This function performs the complete federation setup so the host has nothing else to do:
@@ -617,6 +702,8 @@ const phaseRunners: Record<
  * 4. Dynamically loads each remote module's lifecycle entry point.
  * 5. Executes all lifecycle phases sequentially for each module, ensuring deterministic and ordered initialization.
  * 6. Registers the zones of the extra zone files, after the zones declared by the modules.
+ *
+ * It also installs a route guard refusing the routes whose module ACL rule is refused for the current user.
  *
  * Any phase can be extended through the `hooks` option; a hook is executed after the default host-side behavior of
  * its phase.
@@ -646,6 +733,7 @@ async function init(
 
   registerRemotes(remotes);
   setModuleFederation(getInstance()!);
+  installAclGuard(router);
 
   if (localComponents) {
     registerLocalComponents(localComponents);
