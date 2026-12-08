@@ -78,7 +78,8 @@ class ModulePageLifecycle<
    * i18n key for its label, and the configured base path as its navigation
    * target. The optional
    * {@link ModulePageLifecycleHostOptions.navigationMenuActiveRegex} option is
-   * propagated as the activation regex of the menu item.
+   * propagated as the activation regex of the menu item, and the ACL rule of
+   * the module as the ACL rule of the menu item.
    * @param config - The configuration object provided by the host application.
    * @returns A promise that resolves to the result of the module lifecycle operation.
    */
@@ -91,6 +92,7 @@ class ModulePageLifecycle<
         labelKey: `${config.instanceId}.NavigationMenu.label`,
         path: config.basePath,
         activeRegex: config.options.navigationMenuActiveRegex,
+        acl: config.acl,
       });
     }
 

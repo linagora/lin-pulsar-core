@@ -3,6 +3,7 @@ import {
   registerRemotes,
 } from '@module-federation/enhanced/runtime';
 import { createPinia, setActivePinia } from 'pinia';
+import { useLinPulsarAcl } from 'src/composables/useLinPulsarAcl';
 import { linPulsarModuleFederation } from 'src/lifecycle/linPulsarModuleFederation';
 import * as federationService from 'src/services/federationService';
 import * as i18nService from 'src/services/i18nService';
@@ -16,6 +17,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@module-federation/enhanced/runtime', () => ({
   getInstance: vi.fn(),
   registerRemotes: vi.fn(),
+}));
+
+vi.mock('src/composables/useLinPulsarAcl', () => ({
+  useLinPulsarAcl: vi.fn(),
 }));
 
 vi.mock('src/services/federationService', () => ({
@@ -127,7 +132,13 @@ describe('Test object: linPulsarModuleFederation', () => {
       hasRoute: vi.fn(() => false),
       removeRoute: vi.fn(),
       addRoute: vi.fn(),
+      beforeEach: vi.fn(),
+      resolve: vi.fn(),
     };
+    vi.mocked(useLinPulsarAcl).mockReturnValue({
+      isAllowed: vi.fn((acl) => !acl?.includes('refused')),
+      resolveRedirect: vi.fn(() => '/landing'),
+    });
   });
 
   describe('Test function: init', () => {
@@ -642,6 +653,168 @@ describe('Test object: linPulsarModuleFederation', () => {
         linPulsarModuleConfigurationService.registerModuleHostConfiguration
       ).toHaveBeenCalledWith(config);
       expect(remoteModule.postInit).toHaveBeenCalledWith(config);
+    });
+  });
+
+  describe('Test function: init - ACL', () => {
+    /**
+     * Mocks the routes exposed by the test module.
+     * @param routes - The routes returned by testModule/routes.
+     */
+    function stubRoutes(routes) {
+      loadRemote.mockImplementation(async (remote) => {
+        if (remote === 'testModule/lifecycle') {
+          return { default: remoteModule };
+        }
+        if (remote === 'testModule/routes') {
+          return { default: routes };
+        }
+        return { default: {} };
+      });
+    }
+
+    /**
+     * Initializes the module federation and returns the route guard it installed.
+     * @returns The route guard given to router.beforeEach.
+     */
+    async function getRouteGuard() {
+      stubFetch(config);
+      await linPulsarModuleFederation.init({ router, remotes, modules });
+      expect(router.beforeEach).toHaveBeenCalledTimes(1);
+      return router.beforeEach.mock.calls[0][0];
+    }
+
+    it('should set the ACL rule of the module in the meta of its routes without rendering it', async () => {
+      const acl = ['canSeeGroup', '{{ entity.id }}'];
+      stubFetch({ ...config, acl });
+      vi.mocked(nunjucksService.getNunjucksEnv).mockReturnValue({
+        renderString: vi.fn((template) => `rendered(${template})`),
+      });
+      stubRoutes([
+        {
+          name: 'parent',
+          path: '/parent',
+          component: 'testModule/Page',
+          meta: { title: 'title' },
+          children: [
+            { name: 'child', path: 'child', component: 'testModule/Child' },
+          ],
+        },
+      ]);
+
+      await linPulsarModuleFederation.init({ router, remotes, modules });
+
+      const route = router.addRoute.mock.calls[0][0];
+      expect(route.meta).toEqual({ title: 'rendered(title)', acl });
+      expect(route.children[0].meta).toEqual({ acl });
+    });
+
+    it('should keep the ACL rule of the zone definitions on the zone entries', async () => {
+      const acl = ['canManageGroup', '{{ entity.id }}'];
+      stubFetch({
+        ...config,
+        zones: [
+          { zone: 'header', component: 'LocalComponent', acl },
+          { zone: 'footer', plugin: 'testModule/RemoteComponent', acl },
+        ],
+      });
+
+      await linPulsarModuleFederation.init({ router, remotes, modules });
+
+      const zoneStore = useLinPulsarZoneStore();
+      expect(zoneStore.zones.header[0].acl).toEqual(acl);
+      expect(zoneStore.zones.footer[0].acl).toEqual(acl);
+    });
+
+    it('should skip a module whose ACL rule or one of its zone ACL rules is not an array of strings', async () => {
+      const errorSpy = vi
+        .spyOn(globalThis.console, 'error')
+        .mockImplementation(() => {});
+      const files = {
+        '/modules/acl-string.json': { ...config, acl: 'canSee' },
+        '/modules/acl-number.json': { ...config, acl: ['canSee', 1] },
+        '/modules/zone-acl.json': {
+          ...config,
+          zones: [{ zone: 'header', plugin: 'testModule/A', acl: 'canSee' }],
+        },
+      };
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url) => ({ ok: true, url, json: async () => files[url] }))
+      );
+
+      await linPulsarModuleFederation.init({
+        router,
+        remotes,
+        modules: Object.keys(files),
+      });
+
+      expect(loadRemote).not.toHaveBeenCalled();
+      Object.keys(files).forEach((file) =>
+        expect(errorSpy).toHaveBeenCalledWith(
+          `[LinPulsar Core] Invalid content in file: ${file}`
+        )
+      );
+    });
+
+    it('should let a route through when none of the ACL rules of its records is refused', async () => {
+      const guard = await getRouteGuard();
+
+      const result = guard({
+        fullPath: '/groups',
+        matched: [{ meta: {} }, { meta: { acl: ['canAccessGroupTab'] } }],
+      });
+
+      expect(result).toBe(true);
+      expect(router.resolve).not.toHaveBeenCalled();
+    });
+
+    it('should redirect a route refused by the ACL rule of one of its records to the redirection route', async () => {
+      const guard = await getRouteGuard();
+      router.resolve.mockReturnValue({
+        fullPath: '/landing',
+        matched: [{ meta: {} }],
+      });
+
+      const result = guard({
+        fullPath: '/groups/1',
+        matched: [{ meta: { acl: ['refused'] } }, { meta: {} }],
+      });
+
+      expect(router.resolve).toHaveBeenCalledWith('/landing');
+      expect(result).toBe('/landing');
+    });
+
+    it('should cancel a refused navigation whose redirection route is refused too', async () => {
+      const errorSpy = vi
+        .spyOn(globalThis.console, 'error')
+        .mockImplementation(() => {});
+      const guard = await getRouteGuard();
+      router.resolve.mockReturnValue({
+        fullPath: '/landing',
+        matched: [{ meta: { acl: ['refused'] } }],
+      });
+
+      const result = guard({
+        fullPath: '/groups',
+        matched: [{ meta: { acl: ['refused'] } }],
+      });
+
+      expect(result).toBe(false);
+      expect(errorSpy).toHaveBeenCalled();
+    });
+
+    it('should cancel a refused navigation redirected to itself', async () => {
+      vi.spyOn(globalThis.console, 'error').mockImplementation(() => {});
+      const guard = await getRouteGuard();
+      router.resolve.mockReturnValue({ fullPath: '/groups', matched: [] });
+
+      const result = guard({
+        fullPath: '/groups',
+        matched: [{ meta: { acl: ['refused'] } }],
+      });
+
+      expect(result).toBe(false);
     });
   });
 });

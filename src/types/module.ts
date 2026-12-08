@@ -25,6 +25,7 @@
  */
 
 import type { Component } from 'vue';
+import type { AclRule } from './acl';
 import type { LinPulsarZoneEntry } from './linPulsarZone';
 import type { ModuleLifecycleHooks } from './moduleLifecycle';
 
@@ -157,6 +158,14 @@ export interface ModuleHostConfig<T> {
    * These options are passed to the module during configuration.
    */
   options: T;
+
+  /**
+   * Optional ACL rule giving access to the pages of the module and to its navigation menu item.
+   *
+   * It is evaluated without entity, by the route guard and the navigation menu. It is not rendered at startup with
+   * the other route meta: its arguments are rendered with `{ user, entity }` when it is evaluated.
+   */
+  acl?: AclRule;
 }
 
 /**
@@ -192,6 +201,10 @@ export interface BaseModuleZoneDefinition<T = Record<string, unknown>> {
    * The module can define the structure of these props as needed.
    */
   props?: T;
+  /**
+   * Optional ACL rule deciding whether the element is rendered, evaluated with the entity given to the zone.
+   */
+  acl?: AclRule;
 }
 
 /**
