@@ -32,6 +32,7 @@ export { useCommonMapper } from './composables/useCommonMapper';
 export { DEFAULT_DATE_FORMAT, useDayjs } from './composables/useDayjs';
 export { useDialog } from './composables/useDialog';
 export { useFieldValidation } from './composables/useFieldValidation';
+export { useLinPulsarAcl } from './composables/useLinPulsarAcl';
 export { useLinPulsarFilterUrl } from './composables/useLinPulsarFilterUrl';
 export { useLinPulsarUserPreference } from './composables/useLinPulsarUserPreference';
 export { useNotify } from './composables/useNotify';
@@ -61,6 +62,13 @@ export { useLinPulsarUserStore } from './stores/linPulsarUserStore';
 export { useLinPulsarZoneStore } from './stores/linPulsarZoneStore';
 
 // Services
+export {
+  getAclFallbackRedirect,
+  getAclFunction,
+  registerAclFallbackRedirect,
+  registerAclFunctions,
+  resolveAcl,
+} from './services/aclService';
 export { getDayjsInstance, setDayjsInstance } from './services/dayjsService';
 export {
   getModuleFederation,
@@ -124,6 +132,16 @@ export type {
   LinPulsarFilterDynamicLabelOptions,
   LinPulsarFilterSetUserPreference,
 } from './types/linPulsarFilter';
+
+// Types - ACL
+export type {
+  AclConfig,
+  AclContext,
+  AclFunction,
+  AclMap,
+  AclRedirect,
+  AclRule,
+} from './types/acl';
 
 // Types - Zones
 export type {

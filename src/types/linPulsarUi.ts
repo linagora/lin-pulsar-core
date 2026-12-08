@@ -24,6 +24,8 @@
  * LinOpenFactory software.
  */
 
+import type { AclRule } from './acl';
+
 /**
  * Navigation item structure.
  */
@@ -40,4 +42,8 @@ export interface NavigationMenuItem {
    * When omitted, the item is active on its path and its sub-paths.
    */
   activeRegex?: string;
+  /**
+   * Optional ACL rule of the item, evaluated without entity: the item is hidden when the rule is refused.
+   */
+  acl?: AclRule;
 }
