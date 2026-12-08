@@ -24,6 +24,8 @@
  * LinOpenFactory software.
  */
 
+import type { AclRule } from './acl';
+
 /**
  * Supported UI input types for attribute rendering.
  * Each type corresponds to a specific form component.
@@ -69,6 +71,11 @@ export interface LinPulsarAttributeConfiguration<T = Record<string, unknown>> {
   input: AttributeInputType;
   /** Settings for the input, defined by the consumer. */
   inputSettings: T;
+  /**
+   * Optional ACL rule deciding whether the field of the attribute is displayed in a form, evaluated with the entity of
+   * the form. No rule displays the field.
+   */
+  acl?: AclRule;
 }
 
 /**
