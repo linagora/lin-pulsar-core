@@ -13,6 +13,7 @@ sequenceDiagram
   Host->>Host: Authenticate the user
   Host->>Core: useLinPulsarUserStore().setUserFromClaims()
   Host->>Core: useLinPulsarUserStore().setUserAttributes()
+  Host->>Core: registerAclFunctions, registerAclFallbackRedirect
   Host->>Core: linPulsarModuleFederation.init({ router, remotes, modules, extraZones })
   Core->>Remote: Load module lifecycles
   Core->>Remote: setup → configure → initialize → ready → postInit
@@ -95,7 +96,25 @@ userStore.setUserAttributes({ permissions: await getMyPermissions() });
 const permissions = userStore.getUserAttribute<UserPermissions>('permissions');
 ```
 
-### 1.4 Initialize the federated modules
+### 1.4 Register the ACL functions
+
+The ACL functions used by the module configurations, and the route where a refused user lands when no menu item is
+allowed, are registered before `linPulsarModuleFederation.init()`: a rule whose function is not registered yet refuses
+access (see [ACL](./acl.md#3-registering-acl-functions)).
+
+```ts
+import {
+  registerAclFallbackRedirect,
+  registerAclFunctions,
+} from '@linagora/lin-pulsar-core';
+
+registerAclFunctions({ canManageGroup });
+registerAclFallbackRedirect((user) => `/accounts/${user.attributes.accountId}`);
+```
+
+Both are optional: without them, only `hasRole` is registered, and the fallback redirect is `/`.
+
+### 1.5 Initialize the federated modules
 
 Finally, the host registers the remotes and runs the lifecycle of every module declared in the configuration (see
 [Host Responsibilities](./module-lifecycle.md#host-responsibilities)):

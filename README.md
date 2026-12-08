@@ -144,6 +144,10 @@ A full technical documentation is available in the `docs/` directory.
   Learn how to render federated or host-local components inside named zones.
   → [`docs/components-plugin-zones.md`](docs/components-plugin-zones.md)
 
+- 🔐 **Access Control Lists (ACL)**
+  Learn how to show only the pages, zones and actions the current user is allowed to use.
+  → [`docs/acl.md`](docs/acl.md)
+
 ### Services and types
 
 - 🧰 **Services**

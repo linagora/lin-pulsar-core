@@ -14,6 +14,9 @@ component either through a federated plugin identifier (`FederatedLinPulsarZoneE
 export interface BaseLinPulsarZoneEntry {
   /** Props forwarded to the rendered component */
   props?: Record<string, unknown>;
+
+  /** Optional ACL rule deciding whether the entry is rendered, evaluated with the entity of the zone renderer */
+  acl?: AclRule;
 }
 
 export interface FederatedLinPulsarZoneEntry extends BaseLinPulsarZoneEntry {
@@ -40,6 +43,7 @@ export type LinPulsarZoneEntry =
   `registerComponent`); consumers never build them manually.
 - The `type` discriminant removes any ambiguity on the available properties and keeps the model extensible for
   future entry kinds.
+- `acl` is the [ACL rule](./acl.md) of the entry: `LinPulsarZoneRenderer` does not render the entry when it is refused.
 
 ### LinPulsarZoneResolvedEntry
 
@@ -352,6 +356,12 @@ export interface ModuleHostConfig<T> {
    * These options are passed to the module during configuration.
    */
   options: T;
+
+  /**
+   * Optional ACL rule giving access to the pages of the module and to its navigation menu item.
+   * It is set, unrendered, in the `meta.acl` of every route of the module, and evaluated without entity.
+   */
+  acl?: AclRule;
 }
 ```
 
@@ -360,6 +370,7 @@ export interface ModuleHostConfig<T> {
 - Passed to remote modules during their lifecycle `configure` phase.
 - The `zones` field allows modules to declare UI elements that should be rendered in zones exposed by other modules. It
   can be an empty array if no zones are needed.
+- The `acl` field restricts the pages of the module and its navigation menu item (see [ACL](./acl.md)).
 
 ### RemoteModule
 
@@ -427,6 +438,10 @@ export interface BaseModuleZoneDefinition<T = Record<string, unknown>> {
    * The module can define the structure of these props as needed.
    */
   props?: T;
+  /**
+   * Optional ACL rule deciding whether the element is rendered, evaluated with the entity given to the zone.
+   */
+  acl?: AclRule;
 }
 
 export interface FederatedModuleZoneDefinition<
@@ -545,8 +560,12 @@ interface LinPulsarAttributeConfiguration<T = Record<string, unknown>> {
     | 'Tree'
     | 'GroupedDynamicList';
   inputSettings: T;
+  acl?: AclRule;
 }
 ```
+
+`acl` is an optional [ACL rule](./acl.md) deciding whether the field of the attribute is displayed in a form, evaluated
+with the entity of the form.
 
 #### Example Usage
 
@@ -1637,6 +1656,10 @@ export interface NavigationMenuItem {
    * When omitted, the item is active on its path and its sub-paths.
    */
   activeRegex?: string;
+  /**
+   * Optional ACL rule of the item, evaluated without entity: the item is hidden when the rule is refused.
+   */
+  acl?: AclRule;
 }
 ```
 
@@ -1644,6 +1667,8 @@ export interface NavigationMenuItem {
 
 - `activeRegex` is a regular expression source string (e.g. `^/accounts(?:/.*)?$`), compiled without flags by the
   navigation menu of the host application and tested against the current route path.
+- `acl` is copied from the `acl` of the module configuration by `createModulePageLifecycle`. The navigation menu hides
+  the item when it is refused, and `resolveRedirect()` skips it (see [ACL](./acl.md)).
 
 ---
 
@@ -2102,6 +2127,49 @@ const types: LinPulsarValueTypes = {
 
 ---
 
+## 🔐 ACL types
+
+Types of the access control lists, see [ACL](./acl.md) for their evaluation.
+
+```ts
+/** Context given to an ACL function when a rule is evaluated. */
+export interface AclContext {
+  /** The current user, as held by the user store, with its attributes. */
+  user: LinPulsarUser;
+  /** The entity the element is displayed for, or an empty object when there is none (pages, menu items). */
+  entity: Record<string, unknown>;
+}
+
+/** Function deciding whether the current user is allowed to see or use an element. */
+export type AclFunction = (context: AclContext, ...args: string[]) => boolean;
+
+/** Route where a refused user is redirected when no navigation menu item is allowed. */
+export type AclRedirect =
+  RouteLocationRaw | ((user: LinPulsarUser) => RouteLocationRaw);
+
+/** Name of an ACL function, optionally prefixed with `!`, followed by its arguments. */
+export type AclRule = string[];
+
+/** Rule per ACL type of a component; a type without key takes the `default` rule. */
+export type AclMap = { default?: AclRule } & Record<
+  string,
+  AclRule | undefined
+>;
+
+/** ACL of the actions of a component: a rule for all its actions, or a rule per ACL type. */
+export type AclConfig = AclRule | AclMap;
+```
+
+**Usage:**
+
+- `AclRule` is the `acl` field of a module configuration, a zone definition, a zone entry, a navigation menu item and an
+  attribute configuration.
+- `AclConfig` is the `acl` prop of the lin-pulsar components with actions, resolved per type by `resolveAcl`.
+- `AclFunction` is the type of the functions given to `registerAclFunctions`, and `AclRedirect` the type of the value
+  given to `registerAclFallbackRedirect`.
+
+---
+
 ## 🧰 Summary
 
 | Type / Interface                       | Purpose                                                                                                           |
@@ -2207,6 +2275,12 @@ const types: LinPulsarValueTypes = {
 | `TypedRenderResult`                    | Return type of the Nunjucks `render` with value types: strings may become numbers, booleans or `null`             |
 | `LinPulsarValueType`                   | The value types `convertValue` converts: `integer`, `long`, `float`, `double`, `boolean` (case-insensitive)       |
 | `LinPulsarValueTypes`                  | Value types, keyed by the dot-notation path of the context value a template reads                                 |
+| `AclRule`                              | ACL rule: an ACL function name, optionally negated with `!`, followed by its arguments                            |
+| `AclMap`                               | ACL rule per ACL type of a component, with a `default` rule                                                       |
+| `AclConfig`                            | ACL of the actions of a component: a rule for all of them, or a rule per type                                     |
+| `AclContext`                           | Context given to an ACL function: the current user and the entity                                                 |
+| `AclFunction`                          | Function deciding whether the current user is allowed to see or use an element                                    |
+| `AclRedirect`                          | Fallback route of a refused user, or a function computing it from the user                                        |
 
 These types enforce **consistency and type safety** across all front-end modules and plugins.
 
