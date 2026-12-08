@@ -267,7 +267,7 @@ return {
 
 For a standard page module, you do not need to write a lifecycle class at all. lin-pulsar-core provides a `createModulePageLifecycle` factory that returns a ready-to-expose module instance with the default page integration behavior:
 
-- Optionally registers an entry in the host application's main navigation menu during `postInit`, when the host configuration sets `options.addNavigationMenu` to `true`. The menu item uses the module instance identifier as id, the i18n key `<instanceId>.NavigationMenu.label` as label key, and the configured base path as target. When the host configuration also sets `options.navigationMenuActiveRegex`, it is propagated as the `activeRegex` of the menu item, so the host navigation menu uses this regular expression, instead of the base path prefix, to decide when the entry is active.
+- Optionally registers an entry in the host application's main navigation menu during `postInit`, when the host configuration sets `options.addNavigationMenu` to `true`. The menu item uses the module instance identifier as id, the i18n key `<instanceId>.NavigationMenu.label` as label key, and the configured base path as target. When the host configuration also sets `options.navigationMenuActiveRegex`, it is propagated as the `activeRegex` of the menu item, so the host navigation menu uses this regular expression, instead of the base path prefix, to decide when the entry is active. The `acl` rule of the module configuration is copied into the `acl` of the menu item, so the navigation menu can hide it (see [ACL](./acl.md)).
 - Registers the given dialog components once in the host layout dialog zone during `postInit`. The zone is provided through the required `dialogZone` option (e.g. `base-layout.dialogComponent`).
 
 ```typescript
@@ -762,6 +762,8 @@ export default defineBoot(async ({ router }) => {
 ```
 
 `init()` performs the complete setup, in order: it registers the given remotes and shares the Module Federation instance with lin-pulsar-core, makes the given host-local components available to zones and module configurations, loads each module configuration file and extra zone file in a fault-tolerant way (a broken entry is skipped), loads every module's lifecycle entry point (`lifecycleRemote`), then executes the five phases in sequence for all modules. During the CONFIGURE phase it registers the routes exposed by each module (`routesRemote`) on the provided router and merges the module i18n messages (`i18nRemote`); during the POST_INIT phase it registers the zones declared in each module configuration. Finally, it registers the zones of the extra zone files.
+
+`init()` also installs a route guard on the router. The `acl` rule set at the root of a module configuration is added, unrendered, to the `meta.acl` of every route of the module; the guard refuses a route when one of these rules is refused for the current user, and redirects to the landing route of the user. The ACL functions and the fallback redirect must therefore be registered before `init()`. See [ACL](./acl.md).
 
 Options:
 

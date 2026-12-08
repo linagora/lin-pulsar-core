@@ -37,10 +37,11 @@ LinPulsarZoneRenderer provides:
 
 ### Props
 
-| Prop            | Type    | Description                                                                                                                                                                |
-| --------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `zone`          | string  | The name of the zone to render                                                                                                                                             |
-| `...additional` | unknown | Any additional attributes and event listeners passed to the component are forwarded to all rendered zone plugins via `$attrs`. These is overriden by entry-specific props. |
+| Prop            | Type    | Description                                                                                                                                                                                             |
+| --------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `zone`          | string  | The name of the zone to render                                                                                                                                                                          |
+| `entity`        | unknown | Optional entity the zone is rendered for, of any type. It is forwarded to all rendered zone plugins, and the ACL rules of the entries are evaluated with it when it is an object (see [ACL](./acl.md)). |
+| `...additional` | unknown | Any additional attributes and event listeners passed to the component are forwarded to all rendered zone plugins via `$attrs`. These is overriden by entry-specific props.                              |
 
 **Example with additional attributes:**
 
@@ -129,6 +130,9 @@ interface FederatedModuleZoneDefinition<T = Record<string, unknown>> {
 
   /** Optional element props (can be strongly typed) */
   props?: T;
+
+  /** Optional ACL rule deciding whether the element is rendered */
+  acl?: string[];
 }
 
 interface ComponentModuleZoneDefinition<T = Record<string, unknown>> {
@@ -140,6 +144,9 @@ interface ComponentModuleZoneDefinition<T = Record<string, unknown>> {
 
   /** Optional element props (can be strongly typed) */
   props?: T;
+
+  /** Optional ACL rule deciding whether the element is rendered */
+  acl?: string[];
 }
 
 type ModuleZoneDefinition<T = Record<string, unknown>> =
@@ -197,6 +204,9 @@ available to zones, see [Making Components Available to Zones](#-making-componen
 - **Declarative:** Zones are configured in JSON, separate from code
 - **Type-safe:** The `props` field can be strongly typed when needed
 - **Optional props:** If no configuration is needed, `props` can be omitted
+- **Access control:** An `acl` rule hides the entry for the users it refuses. It is evaluated with the `entity` given to
+  the zone renderer, and again when that entity changes; the default slot is rendered when every entry is refused. See
+  [ACL](./acl.md). The `register*` actions of the store accept the same rule as last parameter.
 - **Multiple zones:** A module can inject elements into multiple zones
 - **Centralized:** All zone declarations are in one place
 - **Static:** Zones must be known at build time for this approach
@@ -298,23 +308,30 @@ This is typically done once during application bootstrap, before any zone is ren
 
 ## 🔍 Checking Whether a Zone Has Entries (`hasZoneEntries`)
 
-The **LinPulsar Zone Store** exposes a `hasZoneEntries` getter to know whether a zone holds at least one registered entry,
-i.e. whether its `LinPulsarZoneRenderer` will actually produce content.
+The **LinPulsar Zone Store** exposes two getters to know whether a zone has content:
+
+- `hasZoneEntries(zone)` tells whether a zone holds at least one registered entry, whatever its ACL rule.
+- `hasAllowedZoneEntries(zone, entity?)` tells whether a zone holds at least one entry allowed by its ACL rule for the
+  current user, i.e. whether its `LinPulsarZoneRenderer` will actually produce content. Give it the `entity` given to
+  the renderer: the ACL rules receive it only when it is an object, as in the renderer (see [ACL](./acl.md)).
 
 ```ts
 import { useLinPulsarZoneStore } from '@linagora/lin-pulsar-core';
 
 const linPulsarZoneStore = useLinPulsarZoneStore();
 
-if (linPulsarZoneStore.hasZoneEntries('entity-details')) {
-  // The zone will render something
+if (linPulsarZoneStore.hasAllowedZoneEntries('entity-details', entity)) {
+  // The zone will render something for the current user
 }
 ```
 
 ### 🔎 Behavior
 
-- Returns `true` when the zone contains **at least one entry**, whatever its type (`federated` or `component`).
-- Returns `false` when the zone contains no entry, or when the zone has never been registered at all.
+- `hasZoneEntries` returns `true` when the zone contains **at least one entry**, whatever its type (`federated` or
+  `component`) and its ACL rule.
+- `hasAllowedZoneEntries` returns `true` when **at least one entry** of the zone is allowed by its ACL rule; an entry
+  without ACL rule is always allowed. Called in a `computed`, it is evaluated again when the entity or the user changes.
+- Both return `false` when the zone contains no entry, or when the zone has never been registered at all.
 - Unknown zones are handled safely: no error is thrown, `false` is returned.
 
 ---
@@ -486,7 +503,8 @@ In the zone configuration of `modules/<ModuleName>.json`:
 ```
 
 - This allows multiple plugins to coexist in a single zone.
-- The component loads plugins once during initialization and does not react to subsequent store changes.
+- The component reacts to the store: an entry registered after mounting is rendered, and a change of the props of an
+  entry updates its rendered component. The component of an entry is loaded once.
 - Props defined in the zone entry override the attributes passed to the zone renderer, so the attributes act as default
   values shared by all the entries of the zone.
 
@@ -500,6 +518,9 @@ Zone entries follow the `LinPulsarZoneEntry` discriminated union:
 export interface BaseLinPulsarZoneEntry {
   /** Props forwarded to the rendered component */
   props?: Record<string, unknown>;
+
+  /** Optional ACL rule deciding whether the entry is rendered */
+  acl?: AclRule;
 }
 
 export interface FederatedLinPulsarZoneEntry extends BaseLinPulsarZoneEntry {
@@ -533,7 +554,7 @@ export type LinPulsarZoneEntry =
 
 - **Decoupled architecture:** Plugins are independent of the host.
 - **Lazy loading:** Federated components are only loaded when needed.
-- **Performance optimized:** Entries are loaded once at initialization, avoiding unnecessary reactivity overhead.
+- **Performance optimized:** The component of each entry is loaded once, even when the entries are evaluated again.
 - **Standardized interface:** All entries conform to the `LinPulsarZoneEntry` discriminated union.
 - **Host injection:** The host can inject its own local components into zones without module federation.
 - **Framework-friendly:** Works natively with Vue 3, Pinia, and Module Federation.
@@ -543,8 +564,7 @@ export type LinPulsarZoneEntry =
 ## 📌 Notes
 
 - Multiple entries can be registered for the same zone; they are rendered in registration order.
-- Entries must be registered **before the component is mounted** to be rendered.
-- Use `hasZoneEntries(zone)` to know whether a zone will render anything.
-- The component does not react to entries added after initialization.
+- Use `hasAllowedZoneEntries(zone, entity)` to know whether a zone will render anything for the current user.
+- The component reacts to the entries added after mounting and to the changes of their props.
 - Failed imports are handled automatically; you can provide a `fallback` component.
 - Designed for scalable front-end applications using Module Federation.

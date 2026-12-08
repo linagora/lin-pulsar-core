@@ -656,6 +656,8 @@ interface LinPulsarAttributeConfiguration<T = Record<string, unknown>> {
   input: AttributeInputType;
   // Read by useQuasarRules: min, max, minLength, maxLength, pattern, unique, maxFileSize, allowedExtensions
   inputSettings: T;
+  // ACL rule displaying the field in a form (see acl.md), not read by useQuasarRules
+  acl?: AclRule;
 }
 ```
 
