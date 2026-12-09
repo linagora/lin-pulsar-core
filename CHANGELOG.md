@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.1.16](https://github.com/linagora/lin-pulsar-core/compare/v0.1.15...v0.1.16) (2026-12-09)
+
+
+### Features
+
+* add an ACL rule to the attribute configurations ([d72e482](https://github.com/linagora/lin-pulsar-core/commit/d72e4828dd04c26e58c6f626c9fb9f912e35de0f))
+* add the ACL service and the useLinPulsarAcl composable ([fcfedaa](https://github.com/linagora/lin-pulsar-core/commit/fcfedaa87bf5b83b0ca1bb0e976af11b3eeb108b))
+* restrict the zones, the routes and the menu items with ACL ([ef3da4f](https://github.com/linagora/lin-pulsar-core/commit/ef3da4f6989f7c27ac5526b084440dc790131927))
+
 ### [0.1.15](https://github.com/linagora/lin-pulsar-core/compare/v0.1.14...v0.1.15) (2026-12-09)
 
 
