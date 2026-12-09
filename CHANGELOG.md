@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.1.15](https://github.com/linagora/lin-pulsar-core/compare/v0.1.14...v0.1.15) (2026-12-09)
+
+
+### Features
+
+* store application data on the LinPulsar user ([1320ffa](https://github.com/linagora/lin-pulsar-core/commit/1320ffa744aa6891c2971fee89c373bf72d44a6f))
+
 ### [0.1.14](https://github.com/linagora/lin-pulsar-core/compare/v0.1.13...v0.1.14) (2026-12-02)
 
 
