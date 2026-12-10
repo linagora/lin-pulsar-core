@@ -63,11 +63,12 @@ export function useLinPulsarAcl() {
    * Evaluates an ACL rule for the current user.
    *
    * The arguments of the rule are rendered as Nunjucks templates with `{ user, entity }` before being given to the
-   * function. An unknown function refuses access and logs an error.
+   * function. An unknown function, a function throwing an error, or a function not returning a boolean refuses access,
+   * even negated, and logs an error.
    * @param acl - The rule, or `undefined` when the element is not restricted.
    * @param entity - The entity the element is displayed for.
    * @returns Whether the element is allowed: always `true` without rule or with an empty rule.
-   * @throws {Error} When an argument cannot be rendered, or when the function throws an error.
+   * @throws {Error} When an argument cannot be rendered.
    */
   function isAllowed(
     acl?: AclRule,
@@ -91,11 +92,21 @@ export function useLinPulsarAcl() {
       entity: entity ?? {},
     };
 
-    const allowed = aclFunction(
-      context,
-      ...renderArguments(templates, context)
-    );
-    return negate ? !allowed : allowed;
+    const args = renderArguments(templates, context);
+
+    try {
+      // Checked at runtime: the functions of the ACL file are untyped, and an async function returns a Promise.
+      const allowed: unknown = aclFunction(context, ...args);
+      if (typeof allowed !== 'boolean') {
+        throw new TypeError(
+          `[LinPulsar Core] An ACL function must return a boolean, not ${String(allowed)}.`
+        );
+      }
+      return negate ? !allowed : allowed;
+    } catch (error) {
+      console.error(`[LinPulsar Core] ACL function failed: ${name}`, error);
+      return false;
+    }
   }
 
   /**
