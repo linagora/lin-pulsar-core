@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('Test service: aclService', () => {
   let aclService;
@@ -6,6 +6,10 @@ describe('Test service: aclService', () => {
   beforeEach(async () => {
     vi.resetModules();
     aclService = await import('src/services/aclService');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   /**
@@ -49,11 +53,35 @@ describe('Test service: aclService', () => {
     });
 
     it('should override an already registered function', () => {
+      vi.spyOn(globalThis.console, 'warn').mockImplementation(() => {});
       const hasRole = vi.fn(() => false);
 
       aclService.registerAclFunctions({ hasRole });
 
       expect(aclService.getAclFunction('hasRole')).toBe(hasRole);
+    });
+
+    it('should warn when an already registered function is overridden', () => {
+      const warnSpy = vi
+        .spyOn(globalThis.console, 'warn')
+        .mockImplementation(() => {});
+
+      aclService.registerAclFunctions({ hasRole: vi.fn(() => false) });
+
+      expect(warnSpy).toHaveBeenCalledOnce();
+      expect(warnSpy).toHaveBeenCalledWith(
+        '[LinPulsar Core] ACL function overridden: hasRole'
+      );
+    });
+
+    it('should not warn when a new function is registered', () => {
+      const warnSpy = vi
+        .spyOn(globalThis.console, 'warn')
+        .mockImplementation(() => {});
+
+      aclService.registerAclFunctions({ canEdit: vi.fn(() => true) });
+
+      expect(warnSpy).not.toHaveBeenCalled();
     });
   });
 

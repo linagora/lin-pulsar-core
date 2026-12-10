@@ -4,7 +4,7 @@ import { registerAclFunctions } from 'src/services/aclService';
 import * as piniaStoreService from 'src/services/piniaStoreService.ts';
 import { useLinPulsarUserStore } from 'src/stores/linPulsarUserStore';
 import { useLinPulsarZoneStore } from 'src/stores/linPulsarZoneStore';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, ref } from 'vue';
 
 vi.mock('src/composables/useLinPulsarAcl', () => ({
@@ -369,10 +369,16 @@ describe('Test store: linPulsarZoneStore', () => {
       beforeEach(async () => {
         const actual = await vi.importActual('src/composables/useLinPulsarAcl');
         vi.mocked(useLinPulsarAcl).mockImplementation(actual.useLinPulsarAcl);
+        // Each test registers its functions again, which logs an override warning.
+        vi.spyOn(globalThis.console, 'warn').mockImplementation(() => {});
         registerAclFunctions({
           isAdmin: ({ user }) => user.roles.includes('ADMIN'),
           isOwner: ({ user, entity }) => entity.owner === user.username,
         });
+      });
+
+      afterEach(() => {
+        vi.restoreAllMocks();
       });
 
       it('should be evaluated again in a computed when the user changes', () => {

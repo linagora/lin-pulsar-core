@@ -53,12 +53,17 @@ let aclFallbackRedirect: AclRedirect = '/';
 /**
  * Makes ACL functions available to the ACL rules, under the given names.
  *
- * Registering an already known name, `hasRole` included, overrides the previous function.
+ * Registering an already known name, `hasRole` included, overrides the previous function and logs a warning.
  * @param functions - The ACL functions, indexed by the name used in the rules.
  */
 export function registerAclFunctions(
   functions: Record<string, AclFunction>
 ): void {
+  Object.keys(functions)
+    .filter((name) => Object.hasOwn(aclFunctions, name))
+    .forEach((name) =>
+      console.warn(`[LinPulsar Core] ACL function overridden: ${name}`)
+    );
   Object.assign(aclFunctions, functions);
 }
 
