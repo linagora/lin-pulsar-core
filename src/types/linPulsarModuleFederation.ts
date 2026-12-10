@@ -95,6 +95,14 @@ export interface LinPulsarModuleFederationInitOptions {
   localComponents?: Record<string, LocalComponent>;
 
   /**
+   * URL of the ACL file to load at startup (e.g. `/acl.js`): a JavaScript module whose default export is an `AclFile`.
+   *
+   * Its `setup` runs and its functions are registered before the module lifecycle phases. The file runs as trusted
+   * code: it must be served from the same origin as the application.
+   */
+  aclFile?: string;
+
+  /**
    * Optional host-side hooks on the phase runners.
    *
    * A hook is executed after the default host-side behavior of its phase.

@@ -235,6 +235,9 @@ export interface LinPulsarModuleFederationInitOptions {
   /** Host-local components available to zones and module configurations, indexed by name. */
   localComponents?: Record<string, LocalComponent>;
 
+  /** URL of the ACL file to load at startup, whose default export is an `AclFile` (see ACL). */
+  aclFile?: string;
+
   /** Host-side hooks executed after the default behavior of their phase. */
   hooks?: Partial<
     Record<ModuleLifecyclePhase, LinPulsarModuleFederationPhaseRunner>
