@@ -23,9 +23,11 @@ An ACL rule is an array: the name of a registered ACL function, followed by its 
 - **Context:** the function also receives `{ user, entity }` as first parameter, so it can read the entity without
   arguments: `["canEditAccount"]`.
 - **Empty rule (`[]`) or no rule:** the element is not restricted.
-- **Unknown function:** the element is hidden, and an error is logged in the console.
-- **Function throwing an error, or argument that cannot be rendered** (Nunjucks syntax error): the error is not
-  caught, so that the configuration or the function gets fixed.
+- **Unknown function:** the element is hidden, even with a `!` prefix, and an error is logged in the console.
+- **Function throwing an error:** the element is hidden, even with a `!` prefix, and
+  `[LinPulsar Core] ACL function failed: <name>` is logged in the console with the error.
+- **Argument that cannot be rendered** (Nunjucks syntax error): the error is not caught, so that the configuration gets
+  fixed.
 
 `user` is `useLinPulsarUserStore().user`, attributes included (see
 [User attributes](./types-and-interfaces.md#user-attributes)). `entity` is the entity the element is displayed for, or
@@ -203,7 +205,8 @@ export default {
 - **Errors:** when the file fails to load, has no `functions` object, or its `setup` rejects,
   `[LinPulsar Core] Failed to load ACL file: <file>` is logged with the error, and the application start goes on. None
   of the functions of the file are registered: the elements that use them are hidden, as for any unknown function. A
-  function of the file that throws an error when a rule is evaluated is not caught (see [Rule format](#1-rule-format)).
+  function of the file that throws an error when a rule is evaluated hides its element, as any function (see
+  [Rule format](#1-rule-format)).
 
 > ⚠️ The ACL file runs as trusted code, with the privileges of the application: it can call the API with the HTTP
 > client and read the user data. Serve it from the same origin as the application, and never take its URL from a value

@@ -109,11 +109,16 @@ describe('Test composable: useLinPulsarAcl', () => {
       );
     });
 
-    it('should let the error of a function throwing an error propagate', () => {
+    it('should refuse and log a function throwing an error, even negated', () => {
       const { isAllowed } = useLinPulsarAcl();
 
-      expect(() => isAllowed(['fail'])).toThrow('failure');
-      expect(() => isAllowed(['!fail'])).toThrow('failure');
+      expect(isAllowed(['fail'])).toBe(false);
+      expect(isAllowed(['!fail'])).toBe(false);
+      expect(errorSpy).toHaveBeenCalledTimes(2);
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[LinPulsar Core] ACL function failed: fail',
+        expect.objectContaining({ message: 'failure' })
+      );
     });
 
     it('should let the error of an argument with a template syntax error propagate', () => {
