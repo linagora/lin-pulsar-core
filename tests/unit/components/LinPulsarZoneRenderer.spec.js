@@ -6,7 +6,7 @@ import * as federationService from 'src/services/federationService';
 import * as localComponentService from 'src/services/localComponentService';
 import * as piniaStoreService from 'src/services/piniaStoreService.ts';
 import { useLinPulsarZoneStore } from 'src/stores/linPulsarZoneStore';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
 vi.mock('src/services/federationService', () => ({
@@ -234,11 +234,17 @@ describe('Test component: LinPulsarZoneRenderer', () => {
       vi.mocked(federationService.loadAsyncComponent).mockReturnValue(
         MockComponent
       );
+      // Each test registers its functions again, which logs an override warning.
+      vi.spyOn(globalThis.console, 'warn').mockImplementation(() => {});
       registerAclFunctions({
         allow: () => true,
         deny: () => false,
         isLoaded: ({ entity }) => entity.id !== undefined,
       });
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
     });
 
     it('should render only the entries allowed by their ACL rule, keyed by their position in the zone', () => {

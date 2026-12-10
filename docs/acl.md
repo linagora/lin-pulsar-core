@@ -151,7 +151,7 @@ registerAclFunctions({ canManageGroup });
 
 - **`hasRole`** is registered by default. It allows the users holding at least one of the given roles of their token:
   `["hasRole", "ADMIN", "AUDITOR"]`.
-- Registering an already known name, `hasRole` included, overrides it.
+- Registering an already known name, `hasRole` included, overrides it and logs a warning.
 - `getAclFunction(name)` returns a registered function, or `undefined`.
 
 ---
