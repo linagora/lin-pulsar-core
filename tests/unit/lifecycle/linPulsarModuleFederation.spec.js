@@ -867,6 +867,16 @@ describe('Test object: linPulsarModuleFederation', () => {
     });
 
     it('should load the ACL file before the module lifecycle phases', async () => {
+      // The permissions resolve on a later task, so a setup still pending when the phases start is detected.
+      httpClient.get.mockImplementation(
+        () =>
+          new Promise((resolve) =>
+            globalThis.setTimeout(
+              () => resolve({ data: { superAdmin: true } }),
+              0
+            )
+          )
+      );
       let attributesAtSetup;
       remoteModule.setup.mockImplementation(async () => {
         attributesAtSetup = { ...userStore.user.attributes };
