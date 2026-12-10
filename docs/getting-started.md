@@ -14,7 +14,8 @@ sequenceDiagram
   Host->>Core: useLinPulsarUserStore().setUserFromClaims()
   Host->>Core: useLinPulsarUserStore().setUserAttributes()
   Host->>Core: registerAclFunctions, registerAclFallbackRedirect
-  Host->>Core: linPulsarModuleFederation.init({ router, remotes, modules, extraZones })
+  Host->>Core: linPulsarModuleFederation.init({ router, remotes, modules, extraZones, aclFile })
+  Core->>Core: Load the ACL file: run its setup, register its functions
   Core->>Remote: Load module lifecycles
   Core->>Remote: setup → configure → initialize → ready → postInit
 ```
@@ -114,10 +115,14 @@ registerAclFallbackRedirect((user) => `/accounts/${user.attributes.accountId}`);
 
 Both are optional: without them, only `hasRole` is registered, and the fallback redirect is `/`.
 
+A host configured only at runtime, such as `LinOpenFactoryUi`, cannot have the ACL functions of a project built into
+it: it loads them from the ACL file set in the `aclFile` entry of `config.json`, given to `init()` in the next step (see
+[ACL file](./acl.md#31-acl-file)).
+
 ### 1.5 Initialize the federated modules
 
-Finally, the host registers the remotes and runs the lifecycle of every module declared in the configuration (see
-[Host Responsibilities](./module-lifecycle.md#host-responsibilities)):
+Finally, the host registers the remotes, loads the ACL file and runs the lifecycle of every module declared in the
+configuration (see [Host Responsibilities](./module-lifecycle.md#host-responsibilities)):
 
 ```ts
 import { linPulsarModuleFederation } from '@linagora/lin-pulsar-core';
@@ -128,6 +133,7 @@ await linPulsarModuleFederation.init({
   modules: appConfig.modules,
   extraZones: appConfig.extraZones,
   localComponents: {}, // host components available to zones and module configurations
+  aclFile: appConfig.aclFile, // ACL functions of the project, see 1.4
 });
 ```
 
