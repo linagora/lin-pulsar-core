@@ -154,6 +154,61 @@ registerAclFunctions({ canManageGroup });
 - Registering an already known name, `hasRole` included, overrides it and logs a warning.
 - `getAclFunction(name)` returns a registered function, or `undefined`.
 
+### 3.1 ACL file
+
+A host configured only at runtime, such as the generic `lin-open-factory-ui` image, cannot have project ACL functions
+built into it. It can load them from an ACL file instead, through the `aclFile` option of
+`linPulsarModuleFederation.init()`:
+
+```ts
+await linPulsarModuleFederation.init({
+  router,
+  remotes: appConfig.remotes,
+  modules: appConfig.modules,
+  aclFile: appConfig.aclFile, // e.g. '/acl.js'
+});
+```
+
+The ACL file is a plain JavaScript module, served next to the module configuration files and loaded with a dynamic
+`import()`. It imports nothing, since it cannot resolve `@linagora/lin-pulsar-core` in the browser: its default export
+is an `AclFile`, holding only plain objects and functions.
+
+```js
+// acl.js
+export default {
+  // Optional: runs once at startup. The returned object is merged into the user attributes.
+  async setup({ user, httpClient }) {
+    const { data } = await httpClient.get('/me/permissions');
+    return { permissions: data };
+  },
+  // Required: the ACL functions, same contract as `AclFunction`.
+  functions: {
+    isSuperAdmin: ({ user }) => user.attributes.permissions.superAdmin,
+    canManageGroup: ({ user }, id) =>
+      user.attributes.permissions.groupIds.includes(id),
+  },
+};
+```
+
+- **URL:** an absolute path (`/acl.js`) or a full URL. A relative path is resolved against the lin-pulsar-core script,
+  not against the page.
+- **`setup`:** optional. It receives `{ user, httpClient }`: `useLinPulsarUserStore().user` and the shared HTTP client.
+  The object it returns, or resolves to, is merged into the user attributes with `setUserAttributes`.
+- **When:** the file is loaded in parallel with the module configuration files, and `init()` waits for it before the
+  module lifecycle phases. Its attributes and functions are therefore available before any module route is added.
+  Call `init()` after the user is set in the store (`setUserFromClaims`): setting a user with another `sub` afterwards
+  resets the user attributes, those of `setup` included.
+- **`functions`:** registered with `registerAclFunctions`, so they can be used in every `acl` field. A name that is
+  already registered, `hasRole` included, is overridden, with a warning.
+- **Errors:** when the file fails to load, has no `functions` object, or its `setup` rejects,
+  `[LinPulsar Core] Failed to load ACL file: <file>` is logged with the error, and the application start goes on. None
+  of the functions of the file are registered: the elements that use them are hidden, as for any unknown function. A
+  function of the file that throws an error when a rule is evaluated is not caught (see [Rule format](#1-rule-format)).
+
+> ⚠️ The ACL file runs as trusted code, with the privileges of the application: it can call the API with the HTTP
+> client and read the user data. Serve it from the same origin as the application, and never take its URL from a value
+> a user can control.
+
 ---
 
 ## 4. Redirection
@@ -203,4 +258,6 @@ the Nunjucks environment.
 | `registerAclFallbackRedirect`                                                | service    | Sets the fallback redirect, `/` by default                     |
 | `getAclFallbackRedirect`                                                     | service    | Returns the fallback redirect                                  |
 | `resolveAcl`                                                                 | service    | Returns the rule of an ACL type from a rule or a rule per type |
+| `aclFile` option of `linPulsarModuleFederation.init()`                       | option     | Loads an ACL file at startup                                   |
 | `AclRule`, `AclMap`, `AclConfig`, `AclContext`, `AclFunction`, `AclRedirect` | types      | See [Rule format](#1-rule-format)                              |
+| `AclFile`                                                                    | type       | See [ACL file](#31-acl-file)                                   |

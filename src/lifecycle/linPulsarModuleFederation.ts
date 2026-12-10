@@ -36,10 +36,12 @@ import type {
   Router,
 } from 'vue-router';
 import { useLinPulsarAcl } from '../composables/useLinPulsarAcl';
+import { registerAclFunctions } from '../services/aclService';
 import {
   getModuleFederation,
   setModuleFederation,
 } from '../services/federationService';
+import { getHttpClient } from '../services/httpClientService';
 import { getI18nInstance } from '../services/i18nService';
 import { registerModuleHostConfiguration } from '../services/linPulsarModuleConfigurationService';
 import {
@@ -48,8 +50,9 @@ import {
 } from '../services/localComponentService';
 import { getNunjucksEnv } from '../services/nunjucksService';
 import { getNestedValue, merge, renameKeys } from '../services/objectService';
+import { useLinPulsarUserStore } from '../stores/linPulsarUserStore';
 import { useLinPulsarZoneStore } from '../stores/linPulsarZoneStore';
-import type { AclRule } from '../types/acl';
+import type { AclFile, AclRule } from '../types/acl';
 import type {
   LinPulsarModuleFederationInitOptions,
   LinPulsarModuleFederationPhaseRunner,
@@ -246,6 +249,44 @@ async function getExtraZones(files: string[]): Promise<ModuleZoneDefinition[]> {
   );
 
   return zoneFiles.flat();
+}
+
+/**
+ * Loads the ACL file: runs its `setup`, merges the attributes it returns into the user attributes, then registers its
+ * ACL functions.
+ *
+ * A file that fails to load, has no `functions` object, or whose `setup` rejects is logged and skipped: the
+ * application start goes on, and the elements using its functions are hidden, as these functions are unknown.
+ * @param file - URL of the ACL file.
+ * @returns A promise resolving once the file is loaded or skipped: it never rejects.
+ */
+async function loadAclFile(file: string): Promise<void> {
+  try {
+    const { default: aclFile } = (await import(/* @vite-ignore */ file)) as {
+      /** The default export of the file, absent when the file only has named exports. */
+      default?: Partial<AclFile>;
+    };
+    const functions = aclFile?.functions;
+
+    if (typeof functions !== 'object' || functions === null) {
+      throw new Error('[LinPulsar Core] The ACL file has no functions object.');
+    }
+
+    if (aclFile?.setup) {
+      const userStore = useLinPulsarUserStore();
+
+      userStore.setUserAttributes(
+        await aclFile.setup({
+          user: userStore.user,
+          httpClient: getHttpClient(),
+        })
+      );
+    }
+
+    registerAclFunctions(functions);
+  } catch (error) {
+    console.error(`[LinPulsar Core] Failed to load ACL file: ${file}`, error);
+  }
 }
 
 /**
@@ -698,7 +739,8 @@ function installAclGuard(router: Router): void {
  *
  * 1. Registers the given remotes and shares the Module Federation instance with lin-pulsar-core.
  * 2. Makes the given host-local components available to zones.
- * 3. Loads the given module configuration files and extra zone files.
+ * 3. Loads the given module configuration files and extra zone files and, in parallel, the ACL file if any: runs its
+ *    `setup` and registers its functions.
  * 4. Dynamically loads each remote module's lifecycle entry point.
  * 5. Executes all lifecycle phases sequentially for each module, ensuring deterministic and ordered initialization.
  * 6. Registers the zones of the extra zone files, after the zones declared by the modules.
@@ -707,14 +749,15 @@ function installAclGuard(router: Router): void {
  *
  * Any phase can be extended through the `hooks` option; a hook is executed after the default host-side behavior of
  * its phase.
- * @param options - The initialization options, including the host application router, remotes, modules and extra
- *   zone files.
+ * @param options - The initialization options, including the host application router, remotes, modules, extra zone
+ *   files and ACL file.
  * @returns Resolves once all modules have completed every lifecycle phase.
  */
 async function init(
   options: LinPulsarModuleFederationInitOptions
 ): Promise<void> {
-  const { router, remotes, modules, extraZones, localComponents } = options;
+  const { router, remotes, modules, extraZones, localComponents, aclFile } =
+    options;
   const runners = { ...phaseRunners };
 
   Object.entries(options.hooks ?? {}).forEach(([phase, hook]) => {
@@ -742,6 +785,7 @@ async function init(
   const [configurations, zones] = await Promise.all([
     getModulesConfiguration(modules),
     getExtraZones(extraZones ?? []),
+    aclFile ? loadAclFile(aclFile) : undefined,
   ]);
   const loadedModules = new Map<string, RemoteModule<unknown>>();
 

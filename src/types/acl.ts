@@ -24,6 +24,7 @@
  * LinOpenFactory software.
  */
 
+import type { AxiosInstance } from 'axios';
 import type { RouteLocationRaw } from 'vue-router';
 import type { LinPulsarUser } from './linPulsarUser';
 
@@ -44,6 +45,27 @@ export interface AclContext {
  * `{ user, entity }`. It must be synchronous and only read the context, as it runs at each rendering.
  */
 export type AclFunction = (context: AclContext, ...args: string[]) => boolean;
+
+/**
+ * Default export of the ACL file loaded by `linPulsarModuleFederation.init()` through its `aclFile` option.
+ *
+ * The file is a plain JavaScript module that imports nothing: it only exports plain objects and functions.
+ */
+export interface AclFile {
+  /**
+   * Optional function run once at startup, before the module lifecycle phases. The object it returns is merged into
+   * the user attributes.
+   */
+  setup?: (context: {
+    /** The current user, as held by the user store. */
+    user: LinPulsarUser;
+    /** The shared HTTP client. */
+    httpClient: AxiosInstance;
+  }) => Promise<Record<string, unknown>> | Record<string, unknown>;
+
+  /** The ACL functions of the file, indexed by the name used in the rules. */
+  functions: Record<string, AclFunction>;
+}
 
 /**
  * Route where a user is redirected when access is refused and no navigation menu item is allowed: a route, or a

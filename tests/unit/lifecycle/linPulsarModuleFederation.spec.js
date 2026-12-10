@@ -5,12 +5,15 @@ import {
 import { createPinia, setActivePinia } from 'pinia';
 import { useLinPulsarAcl } from 'src/composables/useLinPulsarAcl';
 import { linPulsarModuleFederation } from 'src/lifecycle/linPulsarModuleFederation';
+import { registerAclFunctions } from 'src/services/aclService';
 import * as federationService from 'src/services/federationService';
+import { getHttpClient } from 'src/services/httpClientService';
 import * as i18nService from 'src/services/i18nService';
 import * as linPulsarModuleConfigurationService from 'src/services/linPulsarModuleConfigurationService';
 import * as localComponentService from 'src/services/localComponentService';
 import * as nunjucksService from 'src/services/nunjucksService';
 import * as piniaStoreService from 'src/services/piniaStoreService';
+import { useLinPulsarUserStore } from 'src/stores/linPulsarUserStore';
 import { useLinPulsarZoneStore } from 'src/stores/linPulsarZoneStore';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,9 +26,17 @@ vi.mock('src/composables/useLinPulsarAcl', () => ({
   useLinPulsarAcl: vi.fn(),
 }));
 
+vi.mock('src/services/aclService', () => ({
+  registerAclFunctions: vi.fn(),
+}));
+
 vi.mock('src/services/federationService', () => ({
   getModuleFederation: vi.fn(),
   setModuleFederation: vi.fn(),
+}));
+
+vi.mock('src/services/httpClientService', () => ({
+  getHttpClient: vi.fn(),
 }));
 
 vi.mock('src/services/i18nService', () => ({
@@ -815,6 +826,127 @@ describe('Test object: linPulsarModuleFederation', () => {
       });
 
       expect(result).toBe(false);
+    });
+  });
+  describe('Test function: init - ACL file', () => {
+    const FIXTURES = '/tests/unit/lifecycle/fixtures';
+    let httpClient;
+    let errorSpy;
+    let userStore;
+
+    beforeEach(() => {
+      stubFetch(config);
+      httpClient = { get: vi.fn(async () => ({ data: { superAdmin: true } })) };
+      vi.mocked(getHttpClient).mockReturnValue(httpClient);
+      errorSpy = vi
+        .spyOn(globalThis.console, 'error')
+        .mockImplementation(() => {});
+      userStore = useLinPulsarUserStore();
+      userStore.user.username = 'jdoe';
+      userStore.setUserAttributes({ theme: 'dark' });
+    });
+
+    it('should merge the attributes returned by the setup of the ACL file into the user attributes and register its functions', async () => {
+      await linPulsarModuleFederation.init({
+        router,
+        remotes,
+        modules,
+        aclFile: `${FIXTURES}/aclFile.js`,
+      });
+
+      expect(httpClient.get).toHaveBeenCalledWith('/me/permissions');
+      expect(userStore.user.attributes).toEqual({
+        theme: 'dark',
+        permissions: { superAdmin: true },
+        setupUser: 'jdoe',
+      });
+      expect(registerAclFunctions).toHaveBeenCalledWith({
+        isSuperAdmin: expect.any(Function),
+      });
+      expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    it('should load the ACL file before the module lifecycle phases', async () => {
+      let attributesAtSetup;
+      remoteModule.setup.mockImplementation(async () => {
+        attributesAtSetup = { ...userStore.user.attributes };
+        return { success: true };
+      });
+
+      await linPulsarModuleFederation.init({
+        router,
+        remotes,
+        modules,
+        aclFile: `${FIXTURES}/aclFile.js`,
+      });
+
+      expect(attributesAtSetup.permissions).toEqual({ superAdmin: true });
+      expect(registerAclFunctions).toHaveBeenCalledBefore(remoteModule.setup);
+    });
+
+    it('should register the functions of an ACL file without setup', async () => {
+      await linPulsarModuleFederation.init({
+        router,
+        remotes,
+        modules,
+        aclFile: `${FIXTURES}/aclFileWithoutSetup.js`,
+      });
+
+      expect(registerAclFunctions).toHaveBeenCalledWith({
+        isAuditor: expect.any(Function),
+      });
+      expect(userStore.user.attributes).toEqual({ theme: 'dark' });
+      expect(httpClient.get).not.toHaveBeenCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    it('should load no ACL file when the aclFile option is not set', async () => {
+      await linPulsarModuleFederation.init({ router, remotes, modules });
+
+      expect(registerAclFunctions).not.toHaveBeenCalled();
+      expect(userStore.user.attributes).toEqual({ theme: 'dark' });
+      expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      'missing.js',
+      'aclFileWithoutFunctions.js',
+      'aclFileWithoutDefaultExport.js',
+    ])(
+      'should log the ACL file %s that cannot be used and go on with the app start',
+      async (name) => {
+        await linPulsarModuleFederation.init({
+          router,
+          remotes,
+          modules,
+          aclFile: `${FIXTURES}/${name}`,
+        });
+
+        expect(errorSpy).toHaveBeenCalledWith(
+          `[LinPulsar Core] Failed to load ACL file: ${FIXTURES}/${name}`,
+          expect.any(Error)
+        );
+        expect(registerAclFunctions).not.toHaveBeenCalled();
+        expect(userStore.user.attributes).toEqual({ theme: 'dark' });
+        expect(remoteModule.postInit).toHaveBeenCalled();
+      }
+    );
+
+    it('should log an ACL file whose setup rejects and register none of its functions', async () => {
+      await linPulsarModuleFederation.init({
+        router,
+        remotes,
+        modules,
+        aclFile: `${FIXTURES}/aclFileWithRejectedSetup.js`,
+      });
+
+      expect(errorSpy).toHaveBeenCalledWith(
+        `[LinPulsar Core] Failed to load ACL file: ${FIXTURES}/aclFileWithRejectedSetup.js`,
+        expect.any(Error)
+      );
+      expect(registerAclFunctions).not.toHaveBeenCalled();
+      expect(userStore.user.attributes).toEqual({ theme: 'dark' });
+      expect(remoteModule.postInit).toHaveBeenCalled();
     });
   });
 });
