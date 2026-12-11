@@ -763,7 +763,7 @@ export default defineBoot(async ({ router }) => {
 
 `init()` performs the complete setup, in order: it registers the given remotes and shares the Module Federation instance with lin-pulsar-core, makes the given host-local components available to zones and module configurations, loads each module configuration file and extra zone file in a fault-tolerant way (a broken entry is skipped), loads every module's lifecycle entry point (`lifecycleRemote`), then executes the five phases in sequence for all modules. During the CONFIGURE phase it registers the routes exposed by each module (`routesRemote`) on the provided router and merges the module i18n messages (`i18nRemote`); during the POST_INIT phase it registers the zones declared in each module configuration. Finally, it registers the zones of the extra zone files.
 
-`init()` also installs a route guard on the router. The `acl` rule set at the root of a module configuration is added, unrendered, to the `meta.acl` of every route of the module; the guard refuses a route when one of these rules is refused for the current user, and redirects to the landing route of the user. The ACL functions and the fallback redirect must therefore be registered before `init()`. See [ACL](./acl.md).
+`init()` also installs a route guard on the router. The `acl` rule set at the root of a module configuration is added, unrendered, to the `meta.acl` of every route of the module; the guard refuses a route when one of these rules is refused for the current user, and redirects to the landing route of the user. The ACL functions and the fallback redirect must therefore be registered before `init()`, or, for the ACL functions, loaded by it through the `aclFile` option. See [ACL](./acl.md).
 
 Options:
 
@@ -774,6 +774,7 @@ Options:
 | `modules`         | yes      | URLs of the module configuration files to load (e.g. `/modules/AccountsPage.json`).          |
 | `extraZones`      | no       | URLs of additional zone definition files to load (see below).                                |
 | `localComponents` | no       | Host-local components to make available to zones and module configurations, indexed by name. |
+| `aclFile`         | no       | URL of the ACL file to load at startup (see [ACL file](./acl.md#31-acl-file)).               |
 | `hooks`           | no       | Host-side overrides of the phase runners (see below).                                        |
 
 Example with literal values:

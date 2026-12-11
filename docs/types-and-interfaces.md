@@ -235,6 +235,9 @@ export interface LinPulsarModuleFederationInitOptions {
   /** Host-local components available to zones and module configurations, indexed by name. */
   localComponents?: Record<string, LocalComponent>;
 
+  /** URL of the ACL file to load at startup, whose default export is an `AclFile` (see ACL). */
+  aclFile?: string;
+
   /** Host-side hooks executed after the default behavior of their phase. */
   hooks?: Partial<
     Record<ModuleLifecyclePhase, LinPulsarModuleFederationPhaseRunner>
@@ -2158,6 +2161,17 @@ export type AclMap = { default?: AclRule } & Record<
 
 /** ACL of the actions of a component: a rule for all its actions, or a rule per ACL type. */
 export type AclConfig = AclRule | AclMap;
+
+/** Default export of the ACL file loaded by `linPulsarModuleFederation.init()` through its `aclFile` option. */
+export interface AclFile {
+  /** Optional function run once at startup; the object it returns is merged into the user attributes. */
+  setup?: (context: {
+    user: LinPulsarUser;
+    httpClient: AxiosInstance;
+  }) => Promise<Record<string, unknown>> | Record<string, unknown>;
+  /** The ACL functions of the file, indexed by the name used in the rules. */
+  functions: Record<string, AclFunction>;
+}
 ```
 
 **Usage:**
@@ -2167,6 +2181,8 @@ export type AclConfig = AclRule | AclMap;
 - `AclConfig` is the `acl` prop of the lin-pulsar components with actions, resolved per type by `resolveAcl`.
 - `AclFunction` is the type of the functions given to `registerAclFunctions`, and `AclRedirect` the type of the value
   given to `registerAclFallbackRedirect`.
+- `AclFile` is the default export of the ACL file set in the `aclFile` option of `linPulsarModuleFederation.init()`
+  (see [ACL file](./acl.md#31-acl-file)).
 
 ---
 
@@ -2281,6 +2297,7 @@ export type AclConfig = AclRule | AclMap;
 | `AclContext`                           | Context given to an ACL function: the current user and the entity                                                 |
 | `AclFunction`                          | Function deciding whether the current user is allowed to see or use an element                                    |
 | `AclRedirect`                          | Fallback route of a refused user, or a function computing it from the user                                        |
+| `AclFile`                              | Default export of the ACL file loaded at startup: an optional `setup` and the ACL functions                       |
 
 These types enforce **consistency and type safety** across all front-end modules and plugins.
 

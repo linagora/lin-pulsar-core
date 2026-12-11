@@ -137,6 +137,7 @@ export type {
 export type {
   AclConfig,
   AclContext,
+  AclFile,
   AclFunction,
   AclMap,
   AclRedirect,
