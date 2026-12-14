@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.1.17](https://github.com/linagora/lin-pulsar-core/compare/v0.1.16...v0.1.17) (2026-12-14)
+
+
+### Features
+
+* hide the elements whose ACL function throws an error or returns no boolean ([35f3e40](https://github.com/linagora/lin-pulsar-core/commit/35f3e406b1be174125de9aeb8ae371b7805c5275))
+* load the ACL functions from a runtime file ([f87322d](https://github.com/linagora/lin-pulsar-core/commit/f87322ddfd1ceebfdd64b9d1ae71e56b6370e36d))
+* warn when an ACL function is overridden ([9ba7ec7](https://github.com/linagora/lin-pulsar-core/commit/9ba7ec746d8b5b771db092cb92a30f719841d5dd))
+
 ### [0.1.16](https://github.com/linagora/lin-pulsar-core/compare/v0.1.15...v0.1.16) (2026-12-09)
 
 
