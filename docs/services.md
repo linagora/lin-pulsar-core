@@ -537,7 +537,7 @@ Retrieves a paginated list of entities.
 | Parameter    | Type                      | Description                                                                  |
 | ------------ | ------------------------- | ---------------------------------------------------------------------------- |
 | `instanceId` | `string`                  | Identifier of the module instance                                            |
-| `filters`    | `QueryFilter`             | Filters to apply to the search                                               |
+| `filters`    | `QueryFilter`             | Filters to apply to the search; an array value repeats its parameter         |
 | `pagination` | `Pagination`              | Pagination parameters                                                        |
 | `context`    | `Record<string, unknown>` | Context used to render a templated `apiEndpoint` (optional, `{}` by default) |
 
@@ -546,6 +546,9 @@ Retrieves a paginated list of entities.
 | Type      | Description                           |
 | --------- | ------------------------------------- |
 | `Page<T>` | A page object containing entity items |
+
+> The request sets `paramsSerializer: { indexes: null }`, which replaces any `paramsSerializer`
+> defined on the shared Axios instance.
 
 ---
 
