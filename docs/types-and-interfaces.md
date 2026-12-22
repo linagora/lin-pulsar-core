@@ -931,7 +931,7 @@ Represents a flexible set of query parameters used to filter API requests.
 
 ```ts
 export interface QueryFilter {
-  [key: string]: string | number | boolean | undefined;
+  [key: string]: string | number | boolean | string[] | undefined;
 }
 ```
 
@@ -939,6 +939,9 @@ export interface QueryFilter {
 
 - Passed as query params to API services
 - Enables dynamic filtering without strong typing per endpoint
+- An array value is sent as the same parameter repeated once per value: `{ age: ['gt_18', 'lt_65'] }`
+  becomes `age=gt_18&age=lt_65`; an empty array sends no parameter, while an empty string in an array
+  is still sent: `['', 'a']` becomes `age=&age=a`
 
 ---
 
