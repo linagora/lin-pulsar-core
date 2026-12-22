@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.1.18](https://github.com/linagora/lin-pulsar-core/compare/v0.1.17...v0.1.18) (2026-12-22)
+
+
+### Features
+
+* send a filter holding several values as a repeated query parameter ([1b2b154](https://github.com/linagora/lin-pulsar-core/commit/1b2b154c62ec4988835b18a614b982dbac91999d))
+
 ### [0.1.17](https://github.com/linagora/lin-pulsar-core/compare/v0.1.16...v0.1.17) (2026-12-14)
 
 
