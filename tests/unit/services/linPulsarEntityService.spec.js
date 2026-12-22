@@ -1,3 +1,4 @@
+import axios from 'axios';
 import nunjucks from 'nunjucks';
 import * as httpClientService from 'src/services/httpClientService.ts';
 import {
@@ -87,7 +88,35 @@ describe('Test service: linPulsarEntityService', () => {
       expect(result).toEqual('test');
       expect(mockHttpClient.get).toHaveBeenCalledWith('/test-endpoint', {
         params: {},
+        paramsSerializer: { indexes: null },
       });
+    });
+
+    it('should repeat the parameter of a filter holding several values', async () => {
+      await getEntities('id', { age: ['gt_18', 'lt_65'], name: 'john' }, {});
+
+      const [url, config] = mockHttpClient.get.mock.calls[0];
+      expect(axios.getUri({ url, ...config })).toEqual(
+        '/test-endpoint?age=gt_18&age=lt_65&name=john'
+      );
+    });
+
+    it('should send no parameter for a filter holding an empty array', async () => {
+      await getEntities('id', { age: [], name: 'john' }, {});
+
+      const [url, config] = mockHttpClient.get.mock.calls[0];
+      expect(axios.getUri({ url, ...config })).toEqual(
+        '/test-endpoint?name=john'
+      );
+    });
+
+    it('should still send an empty string held in an array', async () => {
+      await getEntities('id', { age: ['', 'a'] }, {});
+
+      const [url, config] = mockHttpClient.get.mock.calls[0];
+      expect(axios.getUri({ url, ...config })).toEqual(
+        '/test-endpoint?age=&age=a'
+      );
     });
   });
 
@@ -173,6 +202,7 @@ describe('Test service: linPulsarEntityService', () => {
 
       expect(mockHttpClient.get).toHaveBeenCalledWith('/parents/7/children', {
         params: {},
+        paramsSerializer: { indexes: null },
       });
     });
 

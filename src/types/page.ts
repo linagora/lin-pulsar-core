@@ -223,9 +223,10 @@ export interface QuasarPagination {
 /**
  * Represents a flexible set of query parameters used to filter API requests.
  *
- * Keys are free-form strings, and values can be of type `string`, `number`, `boolean`, or `undefined`.
- * This allows passing arbitrary filters without needing a strongly-typed object for each endpoint.
+ * Keys are free-form strings, and values can be of type `string`, `number`, `boolean`, `string[]`, or
+ * `undefined`. This allows passing arbitrary filters without needing a strongly-typed object for each
+ * endpoint. An array value is sent as the same parameter repeated once per value (`age=gt_18&age=lt_65`).
  */
 export interface QueryFilter {
-  [key: string]: string | number | boolean | undefined;
+  [key: string]: string | number | boolean | string[] | undefined;
 }

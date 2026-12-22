@@ -120,7 +120,8 @@ export async function updateEntity<T, Y>(
  * Retrieves a paginated list of entities from the backend.
  * @template T - Type of the entities being retrieved.
  * @param instanceId - The unique identifier of the module instance.
- * @param filters - Filters to apply when querying entities.
+ * @param filters - Filters to apply when querying entities. A filter holding an array is sent as its
+ * parameter repeated once per value.
  * @param pagination - Pagination settings for the query.
  * @param context - The context used to render a templated `apiEndpoint`.
  * @returns A promise that resolves with a paginated page of entities.
@@ -136,6 +137,8 @@ export async function getEntities<T>(
   return getHttpClient()
     .get<Page<T>>(`/${apiEndpoint}`, {
       params: { ...filters, ...pagination },
+      // Repeat the key of an array value (`a=1&a=2`) instead of axios' default `a[]=1&a[]=2`.
+      paramsSerializer: { indexes: null },
     })
     .then(({ data }) => data);
 }
