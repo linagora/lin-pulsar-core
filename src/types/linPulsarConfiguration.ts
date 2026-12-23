@@ -39,6 +39,7 @@ export type AttributeInputType =
   | 'DynamicList'
   | 'TextArea'
   | 'Email'
+  | 'Phone'
   | 'File'
   | 'Tree'
   | 'GroupedDynamicList';
