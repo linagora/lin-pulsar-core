@@ -61,13 +61,13 @@ jobs:
 
   publish-npm:
     name: Publish to npm
-    runs-on: linagora
-    container:
-      image: node:22-bookworm
+    # npm trusted publishing (OIDC) only works on GitHub-hosted runners
+    runs-on: ubuntu-latest
     needs: [ release ]
     if: ${{ needs.release.outputs.release_created == 'true' }}
     permissions:
       contents: read
+      id-token: write # OIDC token exchanged with npm
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -81,26 +81,18 @@ jobs:
           LATEST_TAG=$(git describe --tags "$(git rev-list --tags --max-count=1)")
           git checkout "$LATEST_TAG"
 
+      # Trusted publishing requires Node >= 22.14.0 and npm >= 11.5.1: Node 22 ships npm 10, Node >= 24.5 ships npm >= 11.5.1
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
       - name: Install dependencies
         uses: ./.github/actions/pnpm-install
 
       - name: Build library
         run: pnpm build
 
-      - name: Configure npm authentication
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN_IN_VAULT }}
-        run: |
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "::error::NPM token is empty (secret NPM_TOKEN_IN_VAULT not available)"
-            exit 1
-          fi
-          # User-level config: pnpm 11 ignores auth tokens from the project .npmrc
-          pnpm config set "//registry.npmjs.org/:_authToken" "$NODE_AUTH_TOKEN"
-
-      - name: Check npm authentication
-        run: pnpm whoami --registry https://registry.npmjs.org/
-
       - name: Publish to npm
-        # Trusted publishing not usable yet: package must exist on npm first and runner is self-hosted
-        run: pnpm publish --access public --no-git-checks # zizmor: ignore[use-trusted-publishing]
+        run: npm publish --access public

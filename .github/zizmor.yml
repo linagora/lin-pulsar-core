@@ -6,6 +6,3 @@ rules:
         actions/*: ref-pin
         github/*: ref-pin
         dependabot/*: ref-pin
-  use-trusted-publishing:
-    ignore:
-      - release.yml:93
