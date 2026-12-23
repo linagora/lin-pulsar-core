@@ -219,11 +219,19 @@ export function useFieldValidation(i18nScope: string) {
 
   /**
    * Validates that a string field value matches a specified pattern.
+   * Empty values (`null`, `undefined`, `''`) are skipped and return `true`,
+   * so this rule can be combined with `required` without producing duplicate errors.
    * @param value - The value to validate.
    * @param pattern - The regex pattern the value must match.
-   * @returns `true` if the value matches the pattern, or an error message string if not.
+   * @returns `true` if the value is empty or matches the pattern, or an error message string if not.
    */
-  function pattern(value: string, pattern: string): true | string {
+  function pattern(
+    value: string | null | undefined,
+    pattern: string
+  ): true | string {
+    if (value == null || value === '') {
+      return true;
+    }
     if (!new RegExp(pattern).test(value)) {
       return t('validation.pattern', { pattern: pattern.toString() });
     }

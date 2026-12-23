@@ -72,7 +72,7 @@ export function useQuasarFieldValidation(i18nScope: string) {
       minLength(value, minValue),
     maxLength: (maxValue: number) => (value: string) =>
       maxLength(value, maxValue),
-    pattern: (patternValue: string) => (value: string) =>
+    pattern: (patternValue: string) => (value: string | null | undefined) =>
       pattern(value, patternValue),
     unique: (items: unknown[]) => (value: unknown) => unique(value, items),
     maxFileSize:

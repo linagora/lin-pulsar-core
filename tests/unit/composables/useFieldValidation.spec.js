@@ -329,6 +329,23 @@ describe('Test composable: useFieldValidation', () => {
         pattern: patternStr,
       });
     });
+
+    it('should return true when value is null, undefined or empty', () => {
+      const { pattern } = useFieldValidation('test-instance.phone');
+
+      expect(pattern(null, '^0[1-9][0-9]{8}$')).toBe(true);
+      expect(pattern(undefined, '^0[1-9][0-9]{8}$')).toBe(true);
+      expect(pattern('', '^0[1-9][0-9]{8}$')).toBe(true);
+      expect(mockT).not.toHaveBeenCalled();
+    });
+
+    it('should still check a value made of spaces only', () => {
+      const { pattern } = useFieldValidation('test-instance.phone');
+
+      expect(pattern(' ', '^0[1-9][0-9]{8}$')).toContain(
+        'translated.validation.pattern'
+      );
+    });
   });
 
   describe('Test function: unique', () => {
