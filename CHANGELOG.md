@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.1.19](https://github.com/linagora/lin-pulsar-core/compare/v0.1.18...v0.1.19) (2026-12-23)
+
+
+### Features
+
+* add the Phone attribute input type ([71faff5](https://github.com/linagora/lin-pulsar-core/commit/71faff5642082e73aa5fa9edd21a43cf123945a6))
+* add the phone mask service ([8126b9e](https://github.com/linagora/lin-pulsar-core/commit/8126b9effe25d0ecec1afef8251332b6ff42c805))
+* format the phone numbers with the masks of the translations ([04bb665](https://github.com/linagora/lin-pulsar-core/commit/04bb6655b28e5012c3156e49ed3b99d8837add3d))
+
+
+### Bug Fixes
+
+* accept an empty value in the pattern validation ([105f400](https://github.com/linagora/lin-pulsar-core/commit/105f400614c514b68254ad2942af8cc5c829a212))
+
 ### [0.1.18](https://github.com/linagora/lin-pulsar-core/compare/v0.1.17...v0.1.18) (2026-12-22)
 
 
