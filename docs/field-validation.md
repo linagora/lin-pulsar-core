@@ -83,7 +83,7 @@ const rules = useQuasarRules(
 - **`maxLength(value, max)`**: Validates maximum string length
 - **`min(value, min)`**: Validates minimum numeric value
 - **`max(value, max)`**: Validates maximum numeric value
-- **`pattern(value, pattern)`**: Validates against a regex pattern
+- **`pattern(value, pattern)`**: Validates against a regex pattern. Empty values (`null`, `undefined`, `''`) are skipped
 - **`unique(value, items)`**: Validates that a value is not already present in a list
 - **`maxFileSize(value, maxSize)`**: Validates that a `File`, or every file of a `File[]` multiple selection, does not exceed `maxSize` megabytes. Empty values (`null`, `undefined`, `[]`) are skipped
 - **`allowedExtensions(value, extensions)`**: Validates that the extension of a `File` name, or of every file of a `File[]` multiple selection, is in `extensions` (compared case-insensitively, with or without leading dot); a name without extension is rejected. Empty values and an empty list are skipped
@@ -102,7 +102,7 @@ const rules = useQuasarRules(
 - **`maxLength(max)`**: Returns a validator for maximum string length
 - **`min(min)`**: Returns a validator for minimum numeric value
 - **`max(max)`**: Returns a validator for maximum numeric value
-- **`pattern(pattern)`**: Returns a validator for regex pattern matching
+- **`pattern(pattern)`**: Returns a validator for regex pattern matching, empty values are skipped (same as above)
 - **`unique(items)`**: Returns a validator that checks the value is not already in the list
 - **`maxFileSize(maxSize)`**: Returns a validator that checks a `File`, or every file of a `File[]`, does not exceed `maxSize` megabytes
 - **`allowedExtensions(extensions)`**: Returns a validator that checks the extension of a `File` name, or of every file of a `File[]`, is one of `extensions`
@@ -385,6 +385,8 @@ const { pattern } = useQuasarFieldValidation('user-module.fields.postalCode');
 :rules="[pattern(attribute.definition.inputSettings.pattern)]"
 ```
 
+> **Note**: Empty values (`null`, `undefined`, `''`) are skipped and return `true`, so an optional field can stay empty. Combine `pattern` with `required` to reject them.
+
 ### 5.6 Uniqueness Validation
 
 ```ts
@@ -547,7 +549,7 @@ function useFieldValidation(i18nScope: string): {
   ) => true | string;
   min: (value: number, minValue: number) => true | string;
   max: (value: number, maxValue: number) => true | string;
-  pattern: (value: string, pattern: string) => true | string;
+  pattern: (value: string | null | undefined, pattern: string) => true | string;
   unique: (value: unknown, items: unknown[]) => true | string;
   maxFileSize: (
     value: File | File[] | null | undefined,
@@ -596,7 +598,9 @@ function useQuasarFieldValidation(i18nScope: string): {
   maxLength: (maxValue: number) => (value: string) => true | string;
   min: (minValue: number) => (value: string | number) => true | string;
   max: (maxValue: number) => (value: string | number) => true | string;
-  pattern: (pattern: string) => (value: string) => true | string;
+  pattern: (
+    pattern: string
+  ) => (value: string | null | undefined) => true | string;
   unique: (items: unknown[]) => (value: unknown) => true | string;
   maxFileSize: (
     maxSize: number
@@ -723,8 +727,9 @@ interface LinPulsarAttributeConfiguration<T = Record<string, unknown>> {
 #### pattern(pattern)
 
 - **pattern**: `string` - Regular expression pattern
-- **Returns**: `(value: string) => true | string` - Validator function
+- **Returns**: `(value: string | null | undefined) => true | string` - Validator function
 - **Use case**: Custom format validation (email, phone, etc.)
+- **Note**: **Empty values** (`null`, `undefined`, `''`) intentionally return `true` — presence enforcement is the responsibility of the `required` validator, not `pattern`.
 
 #### unique(items)
 
