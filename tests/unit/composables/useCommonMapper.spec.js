@@ -27,9 +27,10 @@
 import dayjs from 'dayjs';
 import { useCommonMapper } from 'src/composables/useCommonMapper';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useI18n } from 'vue-i18n';
+import { createI18n, useI18n } from 'vue-i18n';
 
-vi.mock('vue-i18n', () => ({
+vi.mock('vue-i18n', async (importOriginal) => ({
+  ...(await importOriginal()),
   useI18n: vi.fn(),
 }));
 
@@ -228,6 +229,132 @@ describe('Test mapper: useCommonMapper', () => {
       const { toDayJs } = useCommonMapper();
 
       expect(toDayJs(value)).toBeNull();
+    });
+  });
+
+  describe('Phone functions', () => {
+    const masks = ['0# ## ## ## ##', '+33 # ## ## ## ##', '+## ## ## ## ## ##'];
+    const missingMock = vi.fn();
+
+    beforeEach(() => {
+      missingMock.mockReset();
+      const i18n = createI18n({
+        legacy: false,
+        locale: 'fr-FR',
+        fallbackLocale: 'en-US',
+        missing: missingMock,
+        fallbackWarn: false,
+        messages: {
+          'fr-FR': {
+            application: {
+              phoneMasks: masks,
+              phoneMask: '0# ## ## ## ##',
+              compiledMasks: [() => '0#.##.##.##.##'],
+              compiledMask: () => '0#.##.##.##.##',
+              emptyMasks: [],
+            },
+          },
+          'en-US': {
+            application: {
+              fallbackMask: '0#-##-##-##-##',
+              fallbackMasks: ['0#-##-##-##-##'],
+            },
+          },
+        },
+      });
+      useI18n.mockReturnValue(i18n.global);
+    });
+
+    describe('Test function: toPhoneMasks', () => {
+      it('should return the masks of a list, in its order', () => {
+        const { toPhoneMasks } = useCommonMapper();
+
+        expect(toPhoneMasks('application.phoneMasks')).toStrictEqual(masks);
+      });
+
+      it('should return a single mask as a list', () => {
+        const { toPhoneMasks } = useCommonMapper();
+
+        expect(toPhoneMasks('application.phoneMask')).toStrictEqual([
+          '0# ## ## ## ##',
+        ]);
+      });
+
+      it('should resolve the masks precompiled at build time', () => {
+        const { toPhoneMasks } = useCommonMapper();
+
+        expect(toPhoneMasks('application.compiledMasks')).toStrictEqual([
+          '0#.##.##.##.##',
+        ]);
+        expect(toPhoneMasks('application.compiledMask')).toStrictEqual([
+          '0#.##.##.##.##',
+        ]);
+      });
+
+      it('should read the masks of the fallback locale', () => {
+        const { toPhoneMasks } = useCommonMapper();
+
+        expect(toPhoneMasks('application.fallbackMask')).toStrictEqual([
+          '0#-##-##-##-##',
+        ]);
+        expect(toPhoneMasks('application.fallbackMasks')).toStrictEqual([
+          '0#-##-##-##-##',
+        ]);
+      });
+
+      it('should return no mask for an empty list', () => {
+        const { toPhoneMasks } = useCommonMapper();
+
+        expect(toPhoneMasks('application.emptyMasks')).toStrictEqual([]);
+      });
+
+      it('should report an unknown key as missing and return it', () => {
+        const { toPhoneMasks } = useCommonMapper();
+
+        expect(toPhoneMasks('application.unknown')).toStrictEqual([
+          'application.unknown',
+        ]);
+        expect(missingMock.mock.lastCall[1]).toBe('application.unknown');
+      });
+    });
+
+    describe('Test function: toPhone', () => {
+      it('should format a number with the first mask that fits it', () => {
+        const { toPhone } = useCommonMapper();
+        const key = 'application.phoneMasks';
+
+        expect(toPhone('06.12.34.56.78', key)).toBe('06 12 34 56 78');
+        expect(toPhone('0033 6 12 34 56 78', key)).toBe('+33 6 12 34 56 78');
+        expect(toPhone('+33 (0)6 12 34 56 78', key)).toBe('+33 6 12 34 56 78');
+        expect(toPhone('+491512345678', key)).toBe('+49 15 12 34 56 78');
+      });
+
+      it('should return a value that no mask fits unchanged', () => {
+        const { toPhone } = useCommonMapper();
+
+        expect(toPhone('3949', 'application.phoneMasks')).toBe('3949');
+        expect(toPhone(3949, 'application.phoneMasks')).toBe('3949');
+        expect(toPhone('N/C', 'application.phoneMasks')).toBe('N/C');
+        expect(toPhone('06.12.34.56.789', 'application.phoneMasks')).toBe(
+          '06.12.34.56.789'
+        );
+      });
+
+      it('should return the value unchanged when the key holds no mask', () => {
+        const { toPhone } = useCommonMapper();
+
+        expect(toPhone('06.12.34.56.78', 'application.unknown')).toBe(
+          '06.12.34.56.78'
+        );
+      });
+
+      it('should return an empty string when the value is not set', () => {
+        const { toPhone } = useCommonMapper();
+
+        expect(toPhone(null, 'application.phoneMasks')).toBe('');
+        expect(toPhone(undefined, 'application.phoneMasks')).toBe('');
+        expect(toPhone('', 'application.phoneMasks')).toBe('');
+      });
     });
   });
 });
