@@ -111,6 +111,7 @@ export {
   registerLocalComponents,
   resolveLocalComponent,
 } from './services/localComponentService';
+export { formatPhone, normalizePhone } from './services/phoneMaskService';
 export { getPiniaStore, setPiniaStore } from './services/piniaStoreService';
 export { getUiDesign, setUiDesign } from './services/uiDesignService';
 export { uiEventSubject } from './services/uiEventService';
