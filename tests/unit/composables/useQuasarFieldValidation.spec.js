@@ -166,6 +166,7 @@ describe('Test composable: useQuasarFieldValidation', () => {
     const patternValidator = pattern('^[a-z]+$');
     expect(patternValidator('abc')).toBe(true);
     expect(patternValidator('123')).toContain('translated.validation.pattern');
+    expect(patternValidator(null)).toBe(true);
 
     const uniqueValidator = unique(['roleA']);
     expect(uniqueValidator('roleB')).toBe(true);
