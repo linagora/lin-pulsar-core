@@ -34,10 +34,14 @@ vi.mock('src/composables/useCommonMapper', () => ({
 
 describe('Test composable: useValueFormatter', () => {
   const toDateMock = vi.fn();
+  const toPhoneMock = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
-    useCommonMapper.mockReturnValue({ toDate: toDateMock });
+    useCommonMapper.mockReturnValue({
+      toDate: toDateMock,
+      toPhone: toPhoneMock,
+    });
   });
 
   describe('Test function: formatValue', () => {
@@ -155,6 +159,46 @@ describe('Test composable: useValueFormatter', () => {
           formatKey: 'application.dateFormat',
         })
       ).toBe('');
+    });
+
+    it('should delegate to the toPhone mapper and return its result', () => {
+      toPhoneMock.mockReturnValue('06 12 34 56 78');
+      const { formatValue } = useValueFormatter();
+
+      expect(
+        formatValue('0612345678', 'toPhone', {
+          formatKey: 'application.phoneMasks',
+        })
+      ).toBe('06 12 34 56 78');
+      expect(toPhoneMock).toHaveBeenCalledWith(
+        '0612345678',
+        'application.phoneMasks'
+      );
+    });
+
+    it('should not format a list or an object as a phone number', () => {
+      const { formatValue } = useValueFormatter();
+      const options = { formatKey: 'application.phoneMasks' };
+      const list = ['0612345678', '0712345678'];
+      const object = { mobile: '0612345678' };
+
+      expect(formatValue(list, 'toPhone', options)).toBe(list);
+      expect(formatValue(object, 'toPhone', options)).toBe(object);
+      expect(toPhoneMock).not.toHaveBeenCalled();
+    });
+
+    it('should return the raw phone number without a formatKey string', () => {
+      const { formatValue } = useValueFormatter();
+
+      expect(formatValue('0612345678', 'toPhone')).toBe('0612345678');
+      expect(formatValue('0612345678', 'toPhone', {})).toBe('0612345678');
+      expect(formatValue('0612345678', 'toPhone', { formatKey: '' })).toBe(
+        '0612345678'
+      );
+      expect(formatValue('0612345678', 'toPhone', { formatKey: 42 })).toBe(
+        '0612345678'
+      );
+      expect(toPhoneMock).not.toHaveBeenCalled();
     });
   });
 });

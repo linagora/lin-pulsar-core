@@ -30,6 +30,7 @@ import customParseFormat from 'dayjs/plugin/customParseFormat';
 import utc from 'dayjs/plugin/utc';
 import { useI18n } from 'vue-i18n';
 import type { LinPulsarAttributeConfiguration } from '..';
+import { formatPhone } from '../services/phoneMaskService';
 
 dayjs.extend(customParseFormat);
 dayjs.extend(utc);
@@ -64,7 +65,7 @@ function hasValidIsoDateTime(value: string): boolean {
  * @returns Functions to convert datas.
  */
 export function useCommonMapper() {
-  const { t } = useI18n();
+  const { t, tm, rt } = useI18n();
 
   /**
    * Convert ISO date to date with local date time format.
@@ -169,11 +170,38 @@ export function useCommonMapper() {
     return hasValidIsoDateTime(v) && date.isValid() ? date : null;
   };
 
+  /**
+   * Reads phone masks from the i18n translations (see `formatPhone` for their syntax).
+   * @param formatKey Key of an i18n message holding one mask or a list of masks. A mask cannot contain `{`, `}`, `@` or
+   *   `|`, which vue-i18n reads as message syntax.
+   * @returns The masks, in the order of the message. Like any missing translation, an unknown key is returned as is, so
+   *   it fits no number, and vue-i18n logs a warning in development.
+   */
+  const toPhoneMasks = (formatKey: string): string[] => {
+    const message: unknown = tm(formatKey);
+
+    if (Array.isArray(message)) {
+      return message.map((mask) => rt(mask));
+    }
+    return [t(formatKey)];
+  };
+
+  /**
+   * Formats a phone number with the first mask of the i18n translations that fits it whole.
+   * @param value Phone number, however it is written (e.g., "0612345678" or "0033 6 12 34 56 78").
+   * @param formatKey Key of the i18n message holding the masks (see {@link toPhoneMasks}).
+   * @returns Formatted phone number, the value unchanged if no mask fits it, or "" if the value is not set.
+   */
+  const toPhone = (value: unknown, formatKey: string): string =>
+    formatPhone(value, toPhoneMasks(formatKey)) ?? String(value ?? '');
+
   return {
     toDate,
     toDateISO,
     toEmptyRecord,
     toDayJs,
     formatDate,
+    toPhoneMasks,
+    toPhone,
   };
 }

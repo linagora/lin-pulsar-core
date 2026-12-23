@@ -37,6 +37,6 @@ export type ValueFormatter = (
 export interface FormatterConfiguration {
   /** Formatter applied to the value before display. An unknown name displays the raw value. */
   formatter?: string;
-  /** Options forwarded to the formatter. `toDate` requires a `formatKey` string. */
+  /** Options forwarded to the formatter. `toDate` and `toPhone` require a `formatKey` string. */
   formatOptions?: Record<string, unknown>;
 }

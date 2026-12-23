@@ -50,6 +50,25 @@ function createFormatters(
 
       return mapper.toDate(value, options.formatKey);
     },
+
+    /**
+     * Formats a phone number using the i18n masks named by `options.formatKey`.
+     * @param value - The raw phone number.
+     * @param options - Must carry a `formatKey` string.
+     * @returns The formatted number, or the raw value when it is a list or an object, or when `formatKey` is missing or
+     *   is not a string.
+     */
+    toPhone: (value, options) => {
+      if (
+        typeof value === 'object' ||
+        !options?.formatKey ||
+        typeof options.formatKey !== 'string'
+      ) {
+        return value;
+      }
+
+      return mapper.toPhone(value, options.formatKey);
+    },
   };
 }
 
@@ -61,10 +80,11 @@ export function useValueFormatter() {
   const formatters = createFormatters(useCommonMapper());
 
   /**
-   * Formats a value with the named formatter. Never throws: anything it cannot handle is returned untouched.
+   * Formats a value with the named formatter. A value it cannot handle is returned untouched.
    * @param value - The raw value to format.
    * @param formatter - Name of the formatter to apply. Unknown names return the raw value.
-   * @param options - Options forwarded to the formatter. `toDate` requires a `formatKey` string.
+   * @param options - Options forwarded to the formatter. `toDate` and `toPhone` require a
+   *   `formatKey` string.
    * @returns The formatted value, or the original value when it cannot be formatted.
    */
   function formatValue(
