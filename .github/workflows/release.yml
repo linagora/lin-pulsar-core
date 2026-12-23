@@ -81,7 +81,7 @@ jobs:
           LATEST_TAG=$(git describe --tags "$(git rev-list --tags --max-count=1)")
           git checkout "$LATEST_TAG"
 
-      # Trusted publishing requires Node >= 22.14.0 and npm >= 11.5.1: Node 22 ships npm 10, Node 24 ships npm 11
+      # Trusted publishing requires Node >= 22.14.0 and npm >= 11.5.1: Node 22 ships npm 10, Node >= 24.5 ships npm >= 11.5.1
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:

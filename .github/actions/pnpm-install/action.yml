@@ -1,5 +1,5 @@
 name: 'Install dependencies with pnpm'
-description: 'Enable pnpm through corepack (version from package.json) and install dependencies. Meant to run in a node container.'
+description: 'Enable pnpm through corepack (version from package.json) and install dependencies. Needs Node.js with corepack, from a node container or actions/setup-node.'
 
 runs:
   using: 'composite'
