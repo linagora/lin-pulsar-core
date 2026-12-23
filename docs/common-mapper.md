@@ -1,13 +1,13 @@
 # useCommonMapper
 
 This document describes the `useCommonMapper` composable, which provides data transformation utilities for common
-operations on dates, records, and attributes.
+operations on dates, phone numbers, records, and attributes.
 
 ---
 
 ## Overview
 
-`useCommonMapper` provides five helpers for data transformation and formatting:
+`useCommonMapper` provides seven helpers for data transformation and formatting:
 
 | Function                          | Description                                                                           |
 | --------------------------------- | ------------------------------------------------------------------------------------- |
@@ -16,6 +16,8 @@ operations on dates, records, and attributes.
 | [`formatDate`](#formatdate)       | Formats a date value into a given output format, with an optional strict input format |
 | [`toEmptyRecord`](#toemptyrecord) | Creates an empty record from field definitions                                        |
 | [`toDayJs`](#todayjs)             | Parses any date value into a Dayjs instance                                           |
+| [`toPhoneMasks`](#tophonemasks)   | Reads phone masks from the i18n translations                                          |
+| [`toPhone`](#tophone)             | Formats a phone number with the masks of the i18n translations                        |
 
 ---
 
@@ -24,8 +26,15 @@ operations on dates, records, and attributes.
 ```ts
 import { useCommonMapper } from '@linagora/lin-pulsar-core';
 
-const { toDate, toDateISO, formatDate, toEmptyRecord, toDayJs } =
-  useCommonMapper();
+const {
+  toDate,
+  toDateISO,
+  formatDate,
+  toEmptyRecord,
+  toDayJs,
+  toPhoneMasks,
+  toPhone,
+} = useCommonMapper();
 ```
 
 ---
@@ -341,9 +350,90 @@ toDayJs('2026-02-30T00:00:00Z'); // null — no February 30th
 
 ---
 
+## `toPhoneMasks`
+
+Reads phone masks from an i18n message. Use it to pass the masks to [`formatPhone`](./services.md#formatphone), for
+example to format a number while it is typed.
+
+```ts
+toPhoneMasks(formatKey :string) :string[]
+```
+
+### Parameters
+
+| Parameter   | Type     | Required | Description                                                                                                             |
+| ----------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `formatKey` | `string` | yes      | Exact i18n translation key of the masks (e.g., `'application.phoneMasks'`). The message is one mask or a list of masks. |
+
+> **Note**: A mask cannot contain `{`, `}`, `@` or `|`, since vue-i18n compiles the masks as messages: `0# {##` throws an
+> error, and `0# | ##` is read as `0#`.
+
+### Returns
+
+The masks, in the order of the message. A single mask is returned as a list of one mask. Like any missing translation, an
+unknown key is returned as is, so it fits no number, and vue-i18n logs a warning in the console in development.
+
+### Examples
+
+```json
+{
+  "application": {
+    "phoneMasks": ["0# ## ## ## ##", "+33 # ## ## ## ##", "+## ## ## ## ## ##"],
+    "phoneMask": "0# ## ## ## ##"
+  }
+}
+```
+
+```ts
+toPhoneMasks('application.phoneMasks'); // ['0# ## ## ## ##', '+33 # ## ## ## ##', '+## ## ## ## ## ##']
+toPhoneMasks('application.phoneMask'); // ['0# ## ## ## ##']
+toPhoneMasks('application.unknown'); // ['application.unknown']
+```
+
+---
+
+## `toPhone`
+
+Formats a phone number with the first mask of the i18n translations that fits it whole.
+
+```ts
+toPhone(value :unknown, formatKey :string) :string
+```
+
+### Parameters
+
+| Parameter   | Type      | Required | Description                                                                         |
+| ----------- | --------- | -------- | ----------------------------------------------------------------------------------- |
+| `value`     | `unknown` | yes      | The phone number, however it is written (separators, `(0)`, leading `00`).          |
+| `formatKey` | `string`  | yes      | Exact i18n translation key of the masks, read with [`toPhoneMasks`](#tophonemasks). |
+
+### Returns
+
+- The formatted number.
+- The value unchanged, as a string, if no mask fits it, if it holds no digit, or if the key holds no mask.
+- An empty string `''` if the value is not set (`null`, `undefined`, empty string).
+
+### Examples
+
+```ts
+// With the masks of the example above
+toPhone('06.12.34.56.78', 'application.phoneMasks'); // '06 12 34 56 78'
+toPhone('0033 6 12 34 56 78', 'application.phoneMasks'); // '+33 6 12 34 56 78'
+toPhone('+33 (0)6 12 34 56 78', 'application.phoneMasks'); // '+33 6 12 34 56 78'
+
+// No mask fits
+toPhone('3949', 'application.phoneMasks'); // '3949'
+toPhone('N/C', 'application.phoneMasks'); // 'N/C'
+
+// Not set
+toPhone(null, 'application.phoneMasks'); // ''
+```
+
+---
+
 ## Integration Example
 
-Here's a complete example integrating all functions:
+Here's a complete example integrating the date and record functions:
 
 ```ts
 import { reactive } from 'vue';

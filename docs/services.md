@@ -1831,6 +1831,107 @@ getFieldTypes(
 
 ---
 
+## 📞 Phone Mask Service
+
+Formats phone numbers with masks. To read the masks from the i18n translations, use
+[`toPhoneMasks` and `toPhone`](./common-mapper.md#tophonemasks) of `useCommonMapper`.
+
+| Function                            | Description                                             |
+| ----------------------------------- | ------------------------------------------------------- |
+| [`normalizePhone`](#normalizephone) | Reduces a phone number to its digits and leading `+`    |
+| [`formatPhone`](#formatphone)       | Formats a phone number with the first mask that fits it |
+
+```ts
+import { formatPhone, normalizePhone } from '@linagora/lin-pulsar-core';
+```
+
+---
+
+### `normalizePhone`
+
+Reduces a phone number to its digits and its leading `+`, drops `(0)`, and writes a leading `00` as `+`.
+
+#### Signature
+
+```ts
+normalizePhone(value: unknown): string;
+```
+
+#### Parameters
+
+| Parameter | Type      | Description                             |
+| --------- | --------- | --------------------------------------- |
+| `value`   | `unknown` | The phone number, however it is written |
+
+#### Returns
+
+The normalized number, or an empty string when the value is not set or holds neither a digit nor a `+`.
+
+#### Example
+
+```ts
+normalizePhone('06.12.34.56.78'); // '0612345678'
+normalizePhone('0033 6 12 34 56 78'); // '+33612345678'
+normalizePhone('+33 (0)6 12 34 56 78'); // '+33612345678'
+normalizePhone('N/C'); // ''
+```
+
+---
+
+### `formatPhone`
+
+Normalizes a phone number, then formats it with the first mask that fits it whole. In a mask:
+
+| Character        | Role                                        |
+| ---------------- | ------------------------------------------- |
+| `#`              | Takes a digit                               |
+| a digit or a `+` | Must match the same character of the number |
+| any other        | Separator, written as it is                 |
+
+A mask is compared with the normalized number: write an international prefix `+33`, not `0033` nor `+33 (0)`, which
+never fit.
+
+#### Signature
+
+```ts
+formatPhone(
+  value: unknown,
+  masks: string[],
+  options?: { partial?: boolean }
+): string | undefined;
+```
+
+#### Parameters
+
+| Parameter         | Type       | Description                                                           |
+| ----------------- | ---------- | --------------------------------------------------------------------- |
+| `value`           | `unknown`  | The phone number, however it is written                               |
+| `masks`           | `string[]` | The masks, by order of preference                                     |
+| `options.partial` | `boolean`  | Whether the number is still being typed. Optional, `false` by default |
+
+With `partial: true`, a number that no mask fits whole is formatted with the first mask it is the beginning of, without
+the separators that follow its last digit.
+
+#### Returns
+
+The formatted number, or `undefined` when it cannot be formatted, so that the caller can keep the value as it is.
+
+#### Example
+
+```ts
+const masks = ['0# ## ## ## ##', '+33 # ## ## ## ##', '+## ## ## ## ## ##'];
+
+formatPhone('0612345678', masks); // '06 12 34 56 78'
+formatPhone('0033612345678', masks); // '+33 6 12 34 56 78'
+formatPhone('3949', masks); // undefined
+
+formatPhone('06123', masks); // undefined
+formatPhone('06123', masks, { partial: true }); // '06 12 3'
+formatPhone('+', masks, { partial: true }); // '+'
+```
+
+---
+
 ## 🔗 Other Shared Services
 
 The following shared services are documented with the composables that use them:

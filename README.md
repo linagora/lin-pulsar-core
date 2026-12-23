@@ -208,7 +208,7 @@ A full technical documentation is available in the `docs/` directory.
   → [`docs/tree.md`](docs/tree.md)
 
 - 🔄 **Common Mapper (`useCommonMapper`)**
-  Learn how to convert between data formats (ISO dates, locale formats, empty records, and Dayjs objects).
+  Learn how to convert between data formats (ISO dates, locale formats, phone numbers, empty records, and Dayjs objects).
   → [`docs/common-mapper.md`](docs/common-mapper.md)
 
 - 📅 **Dates (`useDayjs`)**

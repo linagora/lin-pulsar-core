@@ -16,9 +16,9 @@ time.
 | ----------------------------- | ------------------------------------------------------- |
 | [`formatValue`](#formatvalue) | Applies the formatter designated by name to a raw value |
 
-The composable is **deliberately permissive**: it never throws. Any input it cannot handle — a missing value, an
-unknown formatter name, incomplete options — results in the raw value being returned unchanged, so a malformed
-configuration degrades the display instead of breaking the page.
+The composable is **deliberately permissive**. Any input it cannot handle — a missing value, an unknown formatter name,
+incomplete options — results in the raw value being returned unchanged, so an incomplete configuration degrades the
+display instead of breaking the page.
 
 ---
 
@@ -62,7 +62,7 @@ The formatted value, or **the original value unchanged** in each of these cases:
 - `value` is `null` or `undefined`.
 - `formatter` is omitted or empty.
 - `formatter` does not match any registered formatter.
-- The formatter itself cannot honour the given `options` (e.g. `toDate` without a `formatKey`).
+- The formatter itself cannot honour the given `options` (e.g. `toDate` or `toPhone` without a `formatKey`).
 
 The return type is `unknown`: a formatter is free to return something other than a string, and the caller decides how
 to consume the result.
@@ -88,6 +88,11 @@ formatValue('2024-07-20T12:34:56.000Z', 'toDate', {
 });
 // '20/07/2024' — depending on the locale format
 
+formatValue('0612345678', 'toPhone', {
+  formatKey: 'application.phoneMasks',
+});
+// '06 12 34 56 78' — depending on the masks
+
 // Nullish values pass through
 formatValue(null, 'toDate', { formatKey: 'application.dateFormat' }); // null
 formatValue(undefined, 'toDate', { formatKey: 'application.dateFormat' }); // undefined
@@ -104,9 +109,10 @@ formatValue('2024-07-20T12:34:56.000Z', 'toDate', {}); // '2024-07-20T12:34:56.0
 
 ## Available formatters
 
-| Name     | Required options       | Delegates to                                            | Returns                                                      |
-| -------- | ---------------------- | ------------------------------------------------------- | ------------------------------------------------------------ |
-| `toDate` | `formatKey` (`string`) | [`useCommonMapper().toDate`](./common-mapper.md#todate) | The date formatted with the i18n format named by `formatKey` |
+| Name      | Required options       | Delegates to                                              | Returns                                                             |
+| --------- | ---------------------- | --------------------------------------------------------- | ------------------------------------------------------------------- |
+| `toDate`  | `formatKey` (`string`) | [`useCommonMapper().toDate`](./common-mapper.md#todate)   | The date formatted with the i18n format named by `formatKey`        |
+| `toPhone` | `formatKey` (`string`) | [`useCommonMapper().toPhone`](./common-mapper.md#tophone) | The phone number formatted with the i18n masks named by `formatKey` |
 
 ### `toDate`
 
@@ -120,6 +126,36 @@ formatValue(value, 'toDate', { formatKey: 'application.dateFormat' });
 - If `formatKey` is missing, empty, or not a string, the raw value is returned and the mapper is never called.
 - If `formatKey` is present but the value is not a parseable date, `toDate` returns an **empty string** — that value
   comes from the mapper and is propagated as-is.
+
+### `toPhone`
+
+Formats a phone number with the masks resolved from i18n through `formatKey`.
+
+```ts
+formatValue(value, 'toPhone', { formatKey: 'application.phoneMasks' });
+```
+
+- `formatKey` must be a **complete i18n translation key** holding one mask or a list of masks, not a mask:
+
+  ```json
+  {
+    "application": {
+      "phoneMasks": [
+        "0# ## ## ## ##",
+        "+33 # ## ## ## ##",
+        "+## ## ## ## ## ##"
+      ]
+    }
+  }
+  ```
+
+- The first mask that fits the number whole is used. See [`formatPhone`](./services.md#formatphone) for the syntax of
+  the masks.
+- If `formatKey` is missing, empty, or not a string, the raw value is returned and the mapper is never called.
+- If no mask fits the number (`3949`), or if the value holds no digit (`N/C`), the value is displayed unchanged.
+- A list or an object is returned unchanged.
+- A mask that vue-i18n cannot compile, such as `0# {##`, throws an error (see
+  [`toPhoneMasks`](./common-mapper.md#tophonemasks)).
 
 ---
 
@@ -205,6 +241,6 @@ type ValueFormatter = (
 
 ## Related documentation
 
-- [`docs/common-mapper.md`](./common-mapper.md) — the `toDate` mapper the `toDate` formatter delegates to.
+- [`docs/common-mapper.md`](./common-mapper.md) — the `toDate` and `toPhone` mappers the formatters delegate to.
 - [`docs/types-and-interfaces.md`](./types-and-interfaces.md#-formatter-types) — `ValueFormatter` and
   `FormatterConfiguration`.

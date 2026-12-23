@@ -532,6 +532,7 @@ customized by consumers.
 | `DynamicList`        | Select with dynamic values (QSelect)                                                     |
 | `TextArea`           | Multi-line text input (QInput textarea)                                                  |
 | `Email`              | Email input (QInput email)                                                               |
+| `Phone`              | Phone number input                                                                       |
 | `File`               | File picker (QFile)                                                                      |
 | `Tree`               | Tree node picker (QTree)                                                                 |
 | `GroupedDynamicList` | One multi-select dynamic list per item of a collection of the entity (QField of QSelect) |
@@ -559,6 +560,7 @@ interface LinPulsarAttributeConfiguration<T = Record<string, unknown>> {
     | 'DynamicList'
     | 'TextArea'
     | 'Email'
+    | 'Phone'
     | 'File'
     | 'Tree'
     | 'GroupedDynamicList';
@@ -1606,7 +1608,7 @@ export interface FormatterConfiguration {
   /** Formatter applied to the value before display. An unknown name displays the raw value. */
   formatter?: string;
 
-  /** Options forwarded to the formatter. `toDate` requires a `formatKey` string. */
+  /** Options forwarded to the formatter. `toDate` and `toPhone` require a `formatKey` string. */
   formatOptions?: Record<string, unknown>;
 }
 ```
@@ -2209,7 +2211,7 @@ export interface AclFile {
 | `LocalComponent`                       | Value registrable under a local name: a Vue component or any module element                                       |
 | `ModulePageLifecycleOptions`           | Creation options of the page module lifecycle factory                                                             |
 | `ModulePageLifecycleHostOptions`       | Host-provided options understood by the default page module lifecycle                                             |
-| `AttributeInputType`                   | Input type union: Text, Number, Boolean, Date, List, DynamicList, TextArea, Email, File, Tree, GroupedDynamicList |
+| `AttributeInputType`                   | UI inputs: Text, Number, Boolean, Date, List, DynamicList, TextArea, Email, Phone, File, Tree, GroupedDynamicList |
 | `LinPulsarAttributeConfiguration`      | Generic interface describing an entity attribute                                                                  |
 | `ValidatorName`                        | Available validator names for field validation                                                                    |
 | `LinPulsarEntityConfiguration`         | Describes an entity and its attributes                                                                            |
